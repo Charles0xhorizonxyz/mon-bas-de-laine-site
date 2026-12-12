@@ -3,7 +3,7 @@ import { EN } from './strings-en.js';
 import { DONNEES } from './donnees.js';
 import { LOGO, ICONE } from './logo.js';
 import { picture, valueOf, inTodaysDollars, periodeContinue, paiementsMoyens, paiementsRregop, pouvoirAchat, etapes, anneesDeRente, bilan, rapprocher } from './valeur.js';
-import { LIENS, nouveauProfil, nettoyerEtat, fusionner, chercher, estVide, VOIES, apresJoursOuvrables } from './profils.js';
+import { LIENS, nouveauProfil, nettoyerEtat, fusionner, chercher, estVide } from './profils.js';
 import { assembler, extraire, chiffrer, dechiffrer, estChiffre } from './sauvegarde.js';
 import { lireTextePdf } from './pdf.js';
 import { lireReleve, masquer, douteux } from './releve.js';
@@ -320,74 +320,23 @@ const sommaire = (page, liens) => `<div class="sommaire" role="navigation" aria-
 const lettre = (txt) => `<details><summary>${S.releves.imprimer}</summary><h4>${S.releves.lettreTitre}</h4><pre class="lettre">${esc(txt)}</pre><p class="doux">${S.releves.lettreNote}</p><button class="btn sec petit" data-imp>${S.releves.imprimerBtn}</button></details>`;
 /** Phone numbers can be tapped; the call is the person's own act. */
 const tel = (x) => x.replace(/(?:1 )?\d{3} \d{3}-\d{4}/g, (n) => `<a class="tel" href="tel:+1${n.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')}">${n}</a>`);
-const jourLong = (j) => new Intl.DateTimeFormat(LOC(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${j}T12:00:00Z`));
 const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const externe = (u) => (u ? `<p><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${S.official}</a></p>` : '');
 
 // ---------- step 1: get the statements ----------
-const debuts = {}; // the answers to the first questions, per file, for this visit
 const faitsVisite = new Set(); // steps 4 (result seen), 5 (backup saved) and 6 (something shared), for this visit
-/** A step is done: 1 has or has loaded a statement, 2 years loaded, 3 every year has an amount, 4 result seen, 5 backup saved. */
+/** A step is done: 1 and 2 years loaded, 3 every year has an amount, 4 result seen, 5 backup saved. */
 function fait(k) {
   const p = moi(), n = p.entrees.length, ok3 = n > 0 && p.entrees.every((e) => Number.isFinite(e.earnings));
-  return [debuts[p.id]?.a === 'oui' || n > 0, n > 0, ok3, ok3 && faitsVisite.has(4), faitsVisite.has(5), faitsVisite.has(6)][k - 1];
+  return [n > 0, n > 0, ok3, ok3 && faitsVisite.has(4), faitsVisite.has(5), faitsVisite.has(6)][k - 1];
 }
 const numero = (k) => (fait(k) ? `<span aria-hidden="true">✓</span><span class="cache">${k}, ${S.etapes.fait}</span>` : String(k));
 /** Update the done marks in place, without redrawing the open step. */
 function marquer() { if (!document.querySelector('#parcours')) return; $$('#parcours > li').forEach((li, i) => { li.classList.toggle('fait', !!fait(i + 1)); const n = $('.num', li); if (n) n.innerHTML = numero(i + 1); }); }
 function pageReleves() {
-  const t = S.releves, p = moi();
-  const d = (debuts[p.id] ??= { a: null, sait: null }), D = t.debut;
-  const liens = ['rrq', 'public', 'ccq', 'rpc'].map((k) => [S.plans[k].nom, S.plans[k].voies?.web.lien ?? S.plans[k].lien]);
-  const branche = (b, html) => `<div class="branche" data-b="${b}" hidden>${html}</div>`;
-  main.innerHTML = `${tete(1)}<p class="doux">${S.prive}</p>
-    <section id="s-debut" class="carte chemin" aria-label="${D.chemin}"><fieldset><legend>${D.q1}</legend>${radios('a-releve', [['oui', S.oui], ['non', S.non]], d.a)}</fieldset>
-      ${branche('oui', `<p>${D.oui1}</p><a class="btn" href="#2">${D.charger}</a>`)}
-      ${branche('non', `<fieldset><legend>${D.q2}</legend>${radios('sait', [['oui', S.oui], ['non', S.non]], d.sait)}</fieldset>
-        ${branche('sait-oui', `<p>${D.liens}</p><ul>${liens.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n}</a></li>`).join('')}</ul><p class="doux">${t.bloque}</p><p><a class="btn sec" href="#2">${D.apres}</a></p>`)}
-        ${branche('sait-non', `<p>${D.q3}</p>`)}`)}</section>
-    <div id="questionnaire">
-    <section id="s-regimes"><h2>${t.s1}</h2><p>${t.intro1}</p><div class="carte">${Object.entries(t.q).map(([k, q]) => `<fieldset><legend>${q}</legend><div class="opts">${[[true, S.oui], [false, S.non]].map(([v, l]) => `<label><input type="radio" name="q-${k}" value="${v}" data-q="${k}" ${p.regimes[k] === v ? 'checked' : ''}> ${l}</label>`).join('')}</div></fieldset>`).join('')}</div></section>
-    <section id="s-demander"><h2>${t.s2}</h2><p>${t.nomVrai}</p><p>${t.intro2}</p><div id="plans"></div></section></div>${piedEtape(1)}`;
-  /** The page follows the answers: has it, load it; knows where, the links; neither, the questions. The next step stays in view. */
-  const suite = () => {
-    const choix = { oui: d.a, non: d.a, 'sait-oui': d.sait, 'sait-non': d.sait };
-    $$('#s-debut .branche').forEach((b) => { const k = b.dataset.b; b.hidden = choix[k] !== k.split('-').pop(); });
-    $('#questionnaire').hidden = !(d.a === 'non' && d.sait === 'non');
-    marquer();
-  };
-  $$('[name=a-releve]').forEach((i) => { i.onchange = () => { d.a = i.value; suite(); }; });
-  $$('[name=sait]').forEach((i) => { i.onchange = () => { d.sait = i.value; suite(); }; });
-  suite();
-  const uneCoche = (id, e) => `<label class="coche"><input type="checkbox" data-c="${id}" ${p.coches[id] ? 'checked' : ''}><span>${tel(e)}</span></label>`;
-  const suivi = (k, v) => {
-    const d = p.demandes[k] ?? {};
-    const avis = d.recu ? `<a href="#2">${t.recuTxt}</a>` : !d.le ? '' : d.le > aujourdhui() ? t.futur : v.jours ? t.attendu(jourLong(apresJoursOuvrables(d.le, v.jours))) : t.sansDelai;
-    return `<div class="suivi"><label>${t.suivi} <input type="date" data-le="${k}" value="${d.le ?? ''}" max="${aujourdhui()}"></label><label class="coche"><input type="checkbox" data-recu="${k}" ${d.recu ? 'checked' : ''}><span>${t.recu}</span></label></div><p role="status">${avis}</p>`;
-  };
-  const corps = (k, x) => {
-    if (!x.voies) return `${x.etapes.map((e, i) => uneCoche(`${k}-${i}`, e)).join('')}${externe(x.lien)}${suivi(k, {})}`;
-    // online first: the person is already on a website; post and phone stay one tap away
-    const choix = p.demandes[k]?.voie === 'web' ? undefined : p.demandes[k]?.voie, v = x.voies[choix ?? 'web'], w = x.voies.web;
-    const voie = (c, y) => `${y.etapes.map((e, i) => uneCoche(`${k}${c[0]}-${i}`, e)).join('')}${y.script ? `<p><b>${t.dire}</b></p><blockquote>${y.script}</blockquote>` : ''}${c === 'web' ? '' : externe(y.lien)}${y.lettre ? lettre(t.lettre(x.nom)) : ''}`;
-    return `${voie('web', w)}${externe(w.lien)}<p class="doux">${t.bloque}</p>
-      ${w.compte ? `<details><summary>${t.compteTitre}</summary><ul>${t.compte.map((e) => `<li>${tel(e)}</li>`).join('')}</ul><p class="doux">${t.compteNote}</p>${externe(t.compteLien)}</details>` : ''}
-      <div class="autre-voie"><fieldset><legend>${t.autreVoie}</legend><p class="doux">${t.autreTxt}</p>${radios(`voie-${k}`, VOIES.filter((c) => c !== 'web').map((c) => [c, t.voies[c]]), choix)}</fieldset>${choix ? voie(choix, v) : ''}</div>${suivi(k, v)}${x.apres ? `<p><b>${t.apresTitre} :</b> ${x.apres}</p>` : ''}`;
-  };
-  const plans = () => {
-    const choisis = Object.keys(S.plans).filter((k) => p.regimes[k] === true);
-    const avis = '';
-    $('#plans').innerHTML = (avis ? `<p class="carte">${avis}</p>` : '') + (choisis.length ? choisis.map((k) => { const x = S.plans[k]; return `<section class="carte plan"><h3>${x.nom}</h3><p>${x.geste}</p>${corps(k, x)}<p><b>${t.recevrez} :</b> ${x.recevrez}</p><p><b>${t.promet} :</b> ${x.promet}</p></section>`; }).join('') + `<p class="doux">${t.preuve}</p>` : `<p class="doux">${t.aucun}</p>`);
-    const demande = (k) => (p.demandes[k] ??= {});
-    $$('[data-c]').forEach((i) => { i.onchange = () => { if (i.checked) p.coches[i.dataset.c] = true; else delete p.coches[i.dataset.c]; garder(); }; });
-    const refaire = (sel) => { garder(); plans(); $(sel)?.focus({ preventScroll: true }); };
-    $$('[name^=voie-]').forEach((i) => { i.onchange = () => { demande(i.name.slice(5)).voie = i.value; refaire(`[name="${i.name}"][value="${i.value}"]`); }; });
-    $$('[data-le]').forEach((i) => { i.onchange = () => { const k = i.dataset.le; if (i.value) demande(k).le = i.value; else delete demande(k).le; refaire(`[data-le="${k}"]`); }; });
-    $$('[data-recu]').forEach((i) => { i.onchange = () => { const k = i.dataset.recu; if (i.checked) demande(k).recu = true; else delete demande(k).recu; refaire(`[data-recu="${k}"]`); }; });
-    imprimables();
-  };
-  plans();
-  $$('[data-q]').forEach((i) => { i.onchange = () => { p.regimes[i.dataset.q] = i.value === 'true'; garder(); plans(); }; });
+  const t = S.releves, page = ([nom, url, txt]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${nom}</b></a><br>${tel(txt)}</li>`;
+  main.innerHTML = `${tete(1)}<p>${t.intro}</p><ul class="liens">${t.liens.map(page).join('')}</ul><p>${t.autre}</p>
+    <ul class="liens">${page(t.compte)}</ul><p><a class="btn" href="#2">${t.charger}</a></p>${piedEtape(1)}`;
 }
 function imprimables() {
   $$('[data-imp]').forEach((b) => { b.onclick = () => { const l = $('pre.lettre', b.parentElement); l.classList.add('a-imprimer'); document.body.classList.add('impression'); print(); document.body.classList.remove('impression'); l.classList.remove('a-imprimer'); }; });

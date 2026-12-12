@@ -68,14 +68,12 @@ footer{max-width:860px;margin:0 auto;padding:1rem;color:var(--doux);font-size:.8
 select{font-size:1rem;font-family:inherit;padding:.45rem;border:2px solid var(--ligne);border-radius:10px;background:#fff;color:var(--brun);min-height:44px;max-width:100%}
 .lien{background:none;border:0;color:var(--laine);text-decoration:underline;font-size:inherit;font-family:inherit;cursor:pointer;min-height:44px;padding:0 .2rem}
 .lien:focus-visible,select:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
-.chemin .branche{margin:.8rem 0}
 .droite{display:flex;align-items:center;gap:.3rem .6rem;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
 .menu-lien{color:var(--brun);text-decoration:none;font-weight:600;font-size:.92rem;padding:.4rem .5rem;border-radius:8px;min-height:44px;display:inline-flex;align-items:center}
 .menu-lien:hover{text-decoration:underline}.menu-lien[aria-current]{background:var(--bleu);color:#fff}
 .retour{margin:0 0 .6rem}#corps.seul{padding:0}
 .langue{background:none;border:2px solid var(--ligne);border-radius:999px;padding:.35rem .9rem;font:600 .9rem inherit;font-family:inherit;color:var(--brun);cursor:pointer;min-height:44px}
 .langue:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
-.autre-voie{margin-top:1.4rem}
 .sommaire{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0 1.4rem;padding:.6rem;background:var(--fond-doux);border-radius:14px}
 .sommaire a{padding:.4rem .7rem;font-size:.92rem;min-height:40px;display:inline-flex;align-items:center}
 main>section{margin:0 0 2rem;scroll-margin-top:.6rem}main>section:focus{outline:none}
@@ -90,10 +88,9 @@ input[type=file]{font-size:1rem;max-width:100%}
 li{margin:.3rem 0}
 @media print{body.impression>*{display:none!important}body.impression>main{display:block!important}body.impression main *{visibility:hidden}body.impression .a-imprimer,body.impression .a-imprimer *{visibility:visible}body.impression .a-imprimer{position:fixed;left:0;top:0;border:0;width:100%}}
 @media(max-width:480px){.logo svg{height:46px}header .marque{font-size:1.15rem}}
-.suivi{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;margin:1.2rem 0 0}
-.suivi input[type=date]{font:inherit;padding:.4rem .6rem;border:2px solid var(--ligne);border-radius:10px;background:#fff;min-height:44px}
 .coche input{flex:none}
 .tel{white-space:nowrap}
+.liens{list-style:none;padding:0}.liens li{margin:0 0 1.2rem}.liens a:not(.tel){display:inline-block;padding:.3rem 0}
 blockquote{margin:.3rem 0 1.2rem;padding:0 0 0 1rem;border-left:3px solid var(--bleu)}
 .cache{position:absolute;width:1px;height:1px;opacity:0}
 .cache:focus-visible+*,label:has(+.cache:focus-visible){outline:3px solid var(--bleu);outline-offset:2px}

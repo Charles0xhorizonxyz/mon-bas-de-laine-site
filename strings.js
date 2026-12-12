@@ -47,33 +47,18 @@ export const FR = {
   },
 
   releves: {
-    titre: 'Que valent aujourd’hui vos cotisations de retraite ?',
-    idee: 'À chaque paie, une part va à un régime de retraite public. Obtenez vos relevés, puis voyez ce que ces cotisations valent en leur appliquant les rendements publiés du fonds.',
-    debut: { q1: 'Avez-vous votre relevé de participation ?', oui1: 'Chargez-le : il est lu sur votre appareil, rien n’est envoyé.', charger: 'Charger mon relevé', q2: 'Savez-vous où l’obtenir ?', liens: 'Les pages officielles, selon le régime. Vous vous y connectez vous-même.', apres: 'Une fois reçu, chargez-le à l’étape 2', q3: 'Répondez aux questions ci-dessous : nous vous montrons comment le demander.', chemin: 'Votre chemin' },
-    plus: 'En savoir plus', exemple: 'Voir avec des revenus inventés', typique: 'Voir une personne typique',
-    s1: 'Mes régimes', s2: 'Demander mes relevés', s3: 'Pour un proche', s3b: 'Pour une personne décédée',
-    intro1: 'Quelques questions pour savoir quels régimes concernent cette personne.',
-    q: {
-      rrq: 'Travail au Québec depuis 1966 ?', public: 'Travail pour le gouvernement, la santé, l’éducation ou un organisme public ?',
-      ccq: 'Travail dans la construction ?', autre: 'Un régime d’un autre employeur (municipal, universitaire, privé) ?', rpc: 'Travail ailleurs au Canada ?',
-    },
-    aucun: 'Répondez aux questions ci-dessus : les démarches apparaîtront ici.',
-    nomVrai: 'Chez Retraite Québec, le « relevé de cotisations » s’appelle « relevé de participation ». Demandez-le sous ce nom.',
-    autreVoie: 'Vous préférez la poste ou le téléphone ?', autreTxt: 'Le relevé peut aussi se demander par la poste ou par téléphone. Choisissez une voie pour voir ses étapes.', voies: { web: 'En ligne, tout de suite', poste: 'Par la poste', tel: 'Par téléphone' },
-    dire: 'Quoi dire', compteTitre: 'Pas encore de compte ? Ce qu’il faut avoir en main',
-    compte: ['Mon dossier s’ouvre avec le Service d’authentification gouvernementale. L’ancien clicSÉQUR ne fonctionne plus pour les particuliers depuis le 20 avril 2026.', 'Une adresse courriel à vous seul.', 'Votre numéro d’assurance maladie.', 'Votre numéro d’assurance sociale.', 'Le numéro de votre avis de cotisation de Revenu Québec, de l’une des deux dernières années (11 caractères, commence par Q ou M).', 'Le numéro de référence de votre permis de conduire ou de votre carte d’assurance maladie.', 'Il vous manque une de ces pièces ? Le service peut vous poster un secret d’identification (jusqu’à 15 jours). Il n’en remplace qu’une.', 'Toujours bloqué ? Certains centres de la SAAQ créent le compte sur place. Aide : 1 877 644-4545, en semaine de 8 h à 18 h.'],
-    compteLien: 'https://www.quebec.ca/gouvernement/identite-numerique/authentification-gouvernementale/comment-creer-compte-service-authentification-gouvernementale',
-    compteNote: 'Ces renseignements se donnent sur le site officiel seulement, jamais ici.',
-    suivi: 'Demandé le', recu: 'Reçu', attendu: (d) => `Attendu vers le ${d} (15 jours ouvrables, sans compter les jours fériés). Parfois plus long. Rien à cette date ? Téléphonez.`, sansDelai: 'Délai non trouvé. Rien après un mois ? Téléphonez.', recuTxt: 'Vous l’avez : chargez-le à l’étape 2.', futur: 'Cette date est dans le futur.',
-    avisProche: (n) => `Ces démarches sont celles de la personne elle-même. ${n} les fait, ou vous y autorise : voir « Pour un proche ».`, avisDeces: 'Ces démarches ne s’appliquent pas à une personne décédée : suivez la section « Pour une personne décédée ».',
-    preuve: 'Vu le 2 décembre 2026. Nous n’avons pas pu lire le site de Retraite Québec depuis notre ordinateur : ses démarches sont vues en extraits de recherche. Le site officiel fait foi.',
-    bloque: 'Le site refuse de s’ouvrir (« Sorry, you have been blocked ») ? Essayez sur votre cellulaire, ou choisissez « Par téléphone ».',
-    apresTitre: 'Une fois reçu',
-    intro2: 'Cochez au fur et à mesure. Votre liste reste sur cet appareil. Cette page n’envoie aucune demande à votre place.',
-    recevrez: 'Ce que vous recevrez', promet: 'Ce que le régime promet', imprimer: 'Préparer une lettre à imprimer', imprimerBtn: 'Imprimer cette lettre',
-    lettreTitre: 'Lettre à compléter à la main et à envoyer vous-même',
-    lettre: (plan) => `Objet : demande de relevé, ${plan}\n\nBonjour,\n\nJe vous prie de me faire parvenir mon relevé de participation, avec l’historique de mes revenus ou cotisations depuis le début de ma participation.\n\nNom : ______________________________\nAdresse : ___________________________\nDate : ____________    Signature : ____________________`,
-    lettreNote: 'N’inscrivez votre numéro d’assurance sociale que si l’organisme l’exige, sur le papier seulement. Nous ne le demandons jamais.',
+    intro: 'Ouvrez la page de votre régime et demandez votre relevé. Vous vous y connectez vous-même : le site officiel fait foi.',
+    charger: 'J’ai mon relevé : le charger',
+    // [name, official page, who it is for and what it gives]; the first one is the statement step 2 reads
+    liens: [
+      ['Régime de rentes du Québec (RRQ)', 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', 'Pour toute personne qui a travaillé au Québec depuis 1966. C’est le relevé à charger à l’étape 2 : il montre vos revenus, année par année. Demandez le « relevé de participation », en ligne ou par téléphone : 1 800 463-5185.'],
+      ['RREGOP, RRPE et autres régimes du secteur public', 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', 'Pour le personnel du gouvernement, de la santé, de l’éducation et des organismes publics. Pour tout l’historique, demandez l’« état de participation » (formulaire 008). Téléphone : 1 800 463-5533.'],
+      ['Régime de l’industrie de la construction (CCQ)', 'https://www.ccq.org/fr-CA/avantages-sociaux/retraite/releves', 'Pour qui a travaillé dans la construction. Le relevé est envoyé chaque année par la poste. Pour une copie : 1 888 842-8282.'],
+      ['Régime de pensions du Canada (RPC)', 'https://www.canada.ca/en/services/benefits/publicpensions/cpp/statement-contributions.html', 'Pour qui a travaillé ailleurs au Canada. Vous vivez au Québec ? Commencez par le relevé du RRQ : il montre aussi vos revenus au RPC.'],
+    ],
+    autre: 'Un régime municipal, universitaire ou privé ? Demandez votre relevé annuel aux ressources humaines de votre employeur.',
+    compte: ['Créer un compte gouvernemental', 'https://www.quebec.ca/gouvernement/identite-numerique/authentification-gouvernementale/comment-creer-compte-service-authentification-gouvernementale', 'Il sert à ouvrir Mon dossier, chez Retraite Québec, pour obtenir le relevé en ligne. Aide : 1 877 644-4545.'],
+    imprimer: 'Préparer une lettre à imprimer', imprimerBtn: 'Imprimer cette lettre', lettreTitre: 'Lettre à compléter à la main et à envoyer vous-même', lettreNote: 'N’inscrivez votre numéro d’assurance sociale que si l’organisme l’exige, sur le papier seulement. Nous ne le demandons jamais.',
     proche: {
       intro: 'Une personne vivante demande son propre relevé, ou vous y autorise.',
       vivant: ['Le plus simple : la personne ouvre elle-même Mon dossier, avec sa propre connexion, et vous montre le relevé. Ne vous connectez jamais à sa place.', 'Elle peut vous autoriser à obtenir ses renseignements : formulaire CRQ-001, « Consentement à la communication de renseignements », aussi offert dans Mon dossier.', 'Elle peut vous nommer pour agir en son nom auprès de Retraite Québec : formulaire CRQ-002, « Procuration ».', 'Elle est inapte ? Informez-vous auprès de Retraite Québec, au 1 800 463-5185, des preuves à fournir.'],
@@ -87,41 +72,6 @@ export const FR = {
       lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/normes-gouvernance-pratiques-internes/protection-des-renseignements-personnels/acces-aux-renseignements-personnels/acces-succession-prestation-deces',
     },
   },
-  plans: {
-    rrq: {
-      nom: 'Régime de rentes du Québec (RRQ)', geste: 'Géré par Retraite Québec. L’argent est placé par La Caisse.', promet: 'Une rente calculée selon une formule, pas un solde à vous.',
-      voies: {
-        web: { etapes: ['Ouvrez Mon dossier sur le site de Retraite Québec. Vous vous connectez vous-même, sur leur site.', 'Cherchez « Relevé de participation au Régime de rentes du Québec » et téléchargez-le.'], lien: 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', compte: true },
-        poste: { etapes: ['Ouvrez « Consultation des relevés de participation » sur le site de Retraite Québec, puis « Commander vos relevés de participation ». Le relevé vous arrive par la poste.', 'Remplissez leur formulaire vous-même ; il ne semble pas exiger de compte. Il demande votre numéro d’assurance sociale, votre date de naissance, le nom de famille de votre mère à sa naissance et votre adresse.', 'Gardez l’accusé de réception (à imprimer ou en PDF).', 'Vérifiez que votre adresse est à jour chez Retraite Québec : le relevé part à l’adresse de votre dossier.'], lien: 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', jours: 15, lettre: true },
-        tel: { etapes: ['Ayez en main votre numéro d’assurance sociale et votre adresse.', 'Téléphonez au 1 800 463-5185 (sans frais), au 418 643-5185 (Québec) ou au 514 873-2433 (Montréal), en semaine de 8 h à 16 h 30.', 'Dites le texte ci-dessous.'], script: 'Bonjour. Je voudrais recevoir par la poste mon relevé de participation au Régime de rentes du Québec, avec mes revenus de travail inscrits pour chaque année. Pouvez-vous aussi me dire quand je le recevrai ?' },
-      },
-      apres: 'Comparez les revenus inscrits à vos feuillets T4 et Relevé 1. Une erreur ? Formulaire RDC-025 de Retraite Québec.',
-      recevrez: 'Vos revenus de travail inscrits, depuis vos 18 ans (ou 1966), et vos rentes estimées. Selon un article spécialisé, aussi le total de vos cotisations. Le relevé montre aussi vos revenus au RPC, s’il y a lieu.',
-    },
-    public: {
-      nom: 'RREGOP, RRPE et autres régimes du secteur public', geste: 'Géré par Retraite Québec. Les fonds sont placés par La Caisse.', promet: 'Une rente selon une formule, pas un solde à vous.',
-      voies: {
-        web: { etapes: ['Ouvrez Mon dossier sur le site de Retraite Québec. Vous vous connectez vous-même, sur leur site.', 'Cherchez « Relevé de participation » de votre régime et téléchargez-le. Embauche récente : il peut arriver l’automne suivant.', 'Pour l’historique, année par année : formulaire 008, « Demande d’état de participation ».'], lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', compte: true },
-        poste: { etapes: ['Remplissez le formulaire 008, « Demande d’état de participation » : c’est l’historique de votre participation.', 'Signez-le : sans signature, la demande est retournée.', 'Postez-le à l’adresse écrite sur le formulaire.', 'Pour le relevé habituel : la demande de relevé en ligne de Retraite Québec, reçue par la poste en 15 jours ouvrables, vaut aussi pour les régimes du secteur public.'], lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', lettre: true },
-        tel: { etapes: ['Ayez en main votre numéro d’assurance sociale et le nom de votre employeur.', 'Téléphonez au 1 800 463-5533 (sans frais) ou au 418 643-4881 (Québec), en semaine de 8 h à 16 h 30.', 'Dites le texte ci-dessous.'], script: 'Bonjour. Je voudrais recevoir mon état de participation, avec l’historique de mes cotisations et de mes salaires depuis le début. Est-ce que je dois remplir le formulaire 008 ? Pouvez-vous me dire quand je le recevrai ?' },
-      },
-      recevrez: 'L’historique de votre participation et vos rentes estimées.',
-    },
-    ccq: {
-      nom: 'Régime de l’industrie de la construction', geste: 'Géré par la Commission de la construction du Québec (CCQ).', promet: 'Un compte complémentaire à votre nom (depuis 2005) : ici, la valeur peut être un montant à vous. À confirmer sur ccq.org.',
-      etapes: ['Le relevé annuel de retraite est envoyé chaque année. Cherchez-le dans votre courrier.', 'Rien reçu à la fin d’octobre ? Votre adresse n’est peut-être pas à jour : téléphonez à la CCQ, au 1 888 842-8282, et demandez une copie.', 'Les services en ligne de la CCQ sont à sel.ccq.org. Vous vous y connectez vous-même.'], recevrez: 'Vos heures, vos cotisations et la valeur de votre compte complémentaire.', lien: 'https://www.ccq.org/fr-CA/avantages-sociaux/retraite/releves',
-    },
-    autre: {
-      nom: 'Régime d’un autre employeur', geste: 'Géré par un comité ou un assureur choisi par l’employeur.', promet: 'Dépend du régime : une rente par formule ou un solde à vous.',
-      etapes: ['Demandez aux ressources humaines le nom de l’administrateur.', 'Demandez-lui votre relevé annuel.'], recevrez: 'Votre relevé annuel.', lien: '',
-    },
-    rpc: {
-      nom: 'Régime de pensions du Canada (RPC)', geste: 'Géré par Service Canada.', promet: 'Une rente selon une formule, pas un solde à vous.',
-      etapes: ['Vous vivez au Québec ? Votre relevé du RPC ne s’affiche pas dans Mon dossier Service Canada. Le relevé du RRQ montre aussi vos revenus au RPC : commencez par lui, ou téléphonez à Retraite Québec, au 1 800 463-5185.', 'Vous vivez ailleurs ? Voyez « Voir mes cotisations » dans Mon dossier Service Canada.', 'Ou écrivez à : Services aux cotisants, Régime de pensions du Canada, Service Canada, C. P. 818, succursale Main, Winnipeg (Manitoba) R3C 2N4.'],
-      recevrez: 'Vos cotisations et revenus ouvrant droit à pension.', lien: 'https://www.canada.ca/en/services/benefits/publicpensions/cpp/statement-contributions.html',
-    },
-  },
-
   bas: {
     titre: 'Mon bas de laine', s: { revenus: 'Mes revenus', recu: 'Prestations reçues', valeur: 'Valeur estimée', typique: 'Une personne typique', regimes: 'Les rendements des régimes', comprendre: 'Comprendre' },
     vide: 'Aucun revenu pour ce dossier. Chargez d’abord le relevé, à l’étape 2, ou essayez avec des revenus inventés.', charger: 'Aller à l’étape 2',

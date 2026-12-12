@@ -3,13 +3,6 @@ export const REGIMES = ['rrq', 'public', 'ccq', 'autre', 'rpc'];
 const texteCourt = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, 60) : '');
 export const VOIES = ['web', 'poste', 'tel'];
 const jourValide = (s) => typeof s === 'string' && /^(19|20)\d\d-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
-/** The day n working days after a day (weekends skipped, public holidays not known). null when the day is not one. */
-export function apresJoursOuvrables(jour, n) {
-  if (!jourValide(jour)) return null;
-  const d = new Date(`${jour}T12:00:00Z`);
-  for (let i = n; i > 0;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() % 6 !== 0) i--; }
-  return d.toISOString().slice(0, 10);
-}
 const PARTS = ['employee', 'both', 'self'];
 
 export function nouveauProfil(id, nom, lien = 'moi') {

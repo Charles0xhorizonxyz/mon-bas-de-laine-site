@@ -47,33 +47,18 @@ export const EN = {
   },
 
   releves: {
-    titre: 'What are your pension contributions worth today?',
-    idee: 'With every pay, a share goes to a public pension plan. Get your statements, then see what these contributions are worth when the fund’s published returns are applied to them.',
-    debut: { q1: 'Do you have your Statement of Participation (relevé de participation)?', oui1: 'Load it: it is read on your device, nothing is sent.', charger: 'Load my statement', q2: 'Do you know where to get it?', liens: 'The official pages, by plan. You sign in yourself.', apres: 'Once you have it, load it at step 2', q3: 'Answer the questions below: we show you how to ask for it.', chemin: 'Your path' },
-    plus: 'Learn more', exemple: 'See it with invented earnings', typique: 'See a typical person',
-    s1: 'My plans', s2: 'Ask for my statements', s3: 'For a relative', s3b: 'For a person who has died',
-    intro1: 'A few questions to find out which plans apply to this person.',
-    q: {
-      rrq: 'Worked in Québec since 1966?', public: 'Worked for the government, health care, education or a public body?',
-      ccq: 'Worked in construction?', autre: 'A plan from another employer (municipal, university, private)?', rpc: 'Worked elsewhere in Canada?',
-    },
-    aucun: 'Answer the questions above: the steps will appear here.',
-    nomVrai: 'At Retraite Québec, the “statement of contributions” is called the “Statement of Participation” (relevé de participation). Ask for it by that name.',
-    autreVoie: 'Prefer mail or phone?', autreTxt: 'You can also ask for the statement by mail or by phone. Choose a way to see its steps.', voies: { web: 'Online, right away', poste: 'By mail', tel: 'By phone' },
-    dire: 'What to say', compteTitre: 'No account yet? What to have on hand',
-    compte: ['Mon dossier opens with the Service d’authentification gouvernementale (government authentication service). The old clicSÉQUR no longer works for individuals since April 20, 2026.', 'An email address that is yours alone.', 'Your health insurance number.', 'Your social insurance number.', 'The number of your Revenu Québec notice of assessment, from one of the last two years (11 characters, starts with Q or M).', 'The reference number of your driver’s licence or your health insurance card.', 'Missing one of these? The service can mail you an identification secret (up to 15 days). It replaces only one of them.', 'Still stuck? Some SAAQ centres create the account on site. Help: 1 877 644-4545, weekdays from 8 a.m. to 6 p.m.'],
-    compteLien: 'https://www.quebec.ca/gouvernement/identite-numerique/authentification-gouvernementale/comment-creer-compte-service-authentification-gouvernementale',
-    compteNote: 'You give this information on the official site only, never here.',
-    suivi: 'Requested on', recu: 'Received', attendu: (d) => `Expected around ${d} (15 business days, not counting holidays). Sometimes longer. Nothing by that date? Call.`, sansDelai: 'No time frame found. Nothing after a month? Call.', recuTxt: 'You have it: load it at step 2.', futur: 'This date is in the future.',
-    avisProche: (n) => `These steps are for the person themselves. ${n} does them, or authorizes you: see “For a relative”.`, avisDeces: 'These steps do not apply to a person who has died: follow the section “For a person who has died”.',
-    preuve: 'Seen on December 2, 2026. We could not read the Retraite Québec site from our computer: its steps were seen in search excerpts. The official site is the authority.',
-    bloque: 'The site refuses to open (“Sorry, you have been blocked”)? Try on your cellphone, or choose “By phone”.',
-    apresTitre: 'Once you have it',
-    intro2: 'Tick as you go. Your list stays on this device. This page sends no request on your behalf.',
-    recevrez: 'What you will receive', promet: 'What the plan promises', imprimer: 'Prepare a letter to print', imprimerBtn: 'Print this letter',
-    lettreTitre: 'Letter to fill in by hand and send yourself',
-    lettre: (plan) => `Subject: request for a statement, ${plan}\n\nHello,\n\nPlease send me my Statement of Participation (relevé de participation), with the history of my earnings or contributions since the start of my participation.\n\nName: ______________________________\nAddress: ___________________________\nDate: ____________    Signature: ____________________`,
-    lettreNote: 'Write your social insurance number only if the organization requires it, on paper only. We never ask for it.',
+    intro: 'Open the page for your plan and ask for your statement. You sign in there yourself: the official site is the authority.',
+    charger: 'I have my statement: load it',
+    // [name, official page, who it is for and what it gives]; the first one is the statement step 2 reads
+    liens: [
+      ['Québec Pension Plan (QPP), Régime de rentes du Québec (RRQ)', 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', 'For anyone who has worked in Québec since 1966. This is the statement to load at step 2: it shows your earnings, year by year. Ask for the “relevé de participation” (Statement of Participation), online or by phone: 1 800 463-5185.'],
+      ['RREGOP, RRPE and other public sector plans', 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', 'For people who work in government, health care, education and public bodies. For the full history, ask for the “état de participation” (form 008). Phone: 1 800 463-5533.'],
+      ['Construction industry plan (CCQ)', 'https://www.ccq.org/fr-CA/avantages-sociaux/retraite/releves', 'For anyone who has worked in construction. The statement is mailed every year. For a copy: 1 888 842-8282.'],
+      ['Canada Pension Plan (CPP)', 'https://www.canada.ca/en/services/benefits/publicpensions/cpp/statement-contributions.html', 'For anyone who has worked elsewhere in Canada. Do you live in Québec? Start with the QPP statement: it also shows your CPP earnings.'],
+    ],
+    autre: 'A municipal, university or private plan? Ask your employer’s human resources for your annual statement.',
+    compte: ['Create a government account', 'https://www.quebec.ca/gouvernement/identite-numerique/authentification-gouvernementale/comment-creer-compte-service-authentification-gouvernementale', 'It opens Mon dossier, at Retraite Québec, to get the statement online. Help: 1 877 644-4545.'],
+    imprimer: 'Prepare a letter to print', imprimerBtn: 'Print this letter', lettreTitre: 'Letter to fill in by hand and send yourself', lettreNote: 'Write your social insurance number only if the organization requires it, on paper only. We never ask for it.',
     proche: {
       intro: 'A living person asks for their own statement, or authorizes you.',
       vivant: ['The simplest way: the person opens Mon dossier themselves, with their own sign-in, and shows you the statement. Never sign in for them.', 'They can authorize you to get their information: form CRQ-001, “Consentement à la communication de renseignements” (consent to the disclosure of information), also available in Mon dossier.', 'They can name you to act on their behalf with Retraite Québec: form CRQ-002, “Procuration” (power of attorney).', 'Are they incapacitated? Ask Retraite Québec, at 1 800 463-5185, what proof to provide.'],
@@ -87,41 +72,6 @@ export const EN = {
       lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/normes-gouvernance-pratiques-internes/protection-des-renseignements-personnels/acces-aux-renseignements-personnels/acces-succession-prestation-deces',
     },
   },
-  plans: {
-    rrq: {
-      nom: 'Québec Pension Plan (QPP), Régime de rentes du Québec (RRQ)', geste: 'Managed by Retraite Québec. The money is invested by La Caisse.', promet: 'A pension calculated by a formula, not a balance that is yours.',
-      voies: {
-        web: { etapes: ['Open Mon dossier on the Retraite Québec site. You sign in yourself, on their site.', 'Look for “Relevé de participation au Régime de rentes du Québec” (Statement of Participation in the Québec Pension Plan) and download it.'], lien: 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', compte: true },
-        poste: { etapes: ['Open “Consultation des relevés de participation” (viewing Statements of Participation) on the Retraite Québec site, then “Commander vos relevés de participation” (order your statements). The statement comes to you by post.', 'Fill in their form yourself; it does not seem to require an account. It asks for your social insurance number, your date of birth, your mother’s last name at birth and your address.', 'Keep the acknowledgement of receipt (print it or save it as a PDF).', 'Check that your address is up to date with Retraite Québec: the statement goes to the address in your file.'], lien: 'https://www.retraitequebec.gouv.qc.ca/fr/services-en-ligne-outils/Pages/releve-de-participation.aspx', jours: 15, lettre: true },
-        tel: { etapes: ['Have your social insurance number and your address on hand.', 'Call 1 800 463-5185 (toll free), 418 643-5185 (Québec City) or 514 873-2433 (Montréal), weekdays from 8 a.m. to 4:30 p.m.', 'Say the text below.'], script: 'Hello. I would like to receive by mail my Statement of Participation in the Québec Pension Plan, the relevé de participation au Régime de rentes du Québec, with my employment earnings recorded for each year. Can you also tell me when I will receive it?' },
-      },
-      apres: 'Compare the earnings recorded with your T4 and RL-1 slips (Relevé 1). An error? Retraite Québec form RDC-025.',
-      recevrez: 'Your recorded employment earnings, since age 18 (or 1966), and your estimated pensions. According to a specialist article, also the total of your contributions. The statement also shows your Canada Pension Plan (CPP) earnings, if any.',
-    },
-    public: {
-      nom: 'RREGOP, RRPE and other public sector plans', geste: 'Managed by Retraite Québec. The funds are invested by La Caisse.', promet: 'A pension by formula, not a balance that is yours.',
-      voies: {
-        web: { etapes: ['Open Mon dossier on the Retraite Québec site. You sign in yourself, on their site.', 'Look for the “Relevé de participation” (Statement of Participation) for your plan and download it. Recently hired: it may arrive the following fall.', 'For the history, year by year: form 008, “Demande d’état de participation” (request for a statement of participation history).'], lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', compte: true },
-        poste: { etapes: ['Fill in form 008, “Demande d’état de participation”: it is the history of your participation.', 'Sign it: without a signature, the request is sent back.', 'Mail it to the address written on the form.', 'For the regular statement: Retraite Québec’s online statement request, received by mail within 15 business days, also covers public sector plans.'], lien: 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation', lettre: true },
-        tel: { etapes: ['Have your social insurance number and your employer’s name on hand.', 'Call 1 800 463-5533 (toll free) or 418 643-4881 (Québec City), weekdays from 8 a.m. to 4:30 p.m.', 'Say the text below.'], script: 'Hello. I would like to receive my statement of participation history, the état de participation, with the history of my contributions and my salaries since the start. Do I need to fill in form 008? Can you tell me when I will receive it?' },
-      },
-      recevrez: 'The history of your participation and your estimated pensions.',
-    },
-    ccq: {
-      nom: 'Construction industry plan', geste: 'Managed by the Commission de la construction du Québec (CCQ).', promet: 'A supplementary account in your name (since 2005): here, the value can be an amount that is yours. To be confirmed on ccq.org.',
-      etapes: ['The annual pension statement is sent every year. Look for it in your mail.', 'Nothing by the end of October? Your address may not be up to date: call the CCQ at 1 888 842-8282 and ask for a copy.', 'The CCQ’s online services are at sel.ccq.org. You sign in yourself.'], recevrez: 'Your hours, your contributions and the value of your supplementary account.', lien: 'https://www.ccq.org/fr-CA/avantages-sociaux/retraite/releves',
-    },
-    autre: {
-      nom: 'Another employer’s plan', geste: 'Managed by a committee or an insurer chosen by the employer.', promet: 'Depends on the plan: a pension by formula or a balance that is yours.',
-      etapes: ['Ask human resources for the name of the administrator.', 'Ask the administrator for your annual statement.'], recevrez: 'Your annual statement.', lien: '',
-    },
-    rpc: {
-      nom: 'Canada Pension Plan (CPP)', geste: 'Managed by Service Canada.', promet: 'A pension by formula, not a balance that is yours.',
-      etapes: ['Do you live in Québec? Your CPP statement does not appear in My Service Canada Account. The QPP statement also shows your CPP earnings: start with it, or call Retraite Québec at 1 800 463-5185.', 'Do you live elsewhere? See “View my contributions” in My Service Canada Account.', 'Or write to: Contributor Client Services, Canada Pension Plan, Service Canada, PO Box 818, Station Main, Winnipeg MB R3C 2N4.'],
-      recevrez: 'Your contributions and pensionable earnings.', lien: 'https://www.canada.ca/en/services/benefits/publicpensions/cpp/statement-contributions.html',
-    },
-  },
-
   bas: {
     titre: 'Mon bas de laine', s: { revenus: 'My earnings', recu: 'Benefits received', valeur: 'Estimated value', typique: 'A typical person', regimes: 'The plans’ returns', comprendre: 'Understand' },
     vide: 'No earnings for this file. First load the statement, at step 2, or try with invented earnings.', charger: 'Go to step 2',
