@@ -184,13 +184,16 @@ export async function lireTextePdf(octets) {
   if (!pages.length) for (const { o } of objets.values()) if (o instanceof Map && o.get('Type')?.n === 'Page') pages.push({ d: o, res: o.get('Resources') });
   const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
   let formesVues = 0;
+  // what the file is made of, told when no text is found: counts and standard PDF words only, never a piece of its content
+  const vu = { images: 0, formes: 0, textes: 0, sansPolice: 0, invisibles: 0 };
   async function dessiner(t, res, ctm, items, prof) {
     const L = lecteur(t), pile = []; let ops = [];
     const R = dict(res), fontes = dict(R.get('Font')), formes = dict(R.get('XObject'));
     let g = { ctm, f: null, fs: 1, tc: 0, tw: 0, th: 1, tl: 0, tr: 0 }, tm = [1, 0, 0, 1, 0, 0], tlm = tm;
     const ligne = (x, y) => { tlm = mul([1, 0, 0, 1, x, y], tlm); tm = tlm; };
     const montrer = (s) => {
-      if (!g.f) return;
+      vu.textes++; if (g.tr === 3) vu.invisibles++;
+      if (!g.f) { vu.sansPolice++; return; }
       const M = mul(tm, g.ctm); let u = '', dx = 0;
       for (const c of g.f(s)) { u += c.u; dx += (c.w * g.fs + g.tc + (c.espace ? g.tw : 0)) * g.th; }
       tm = mul([1, 0, 0, 1, dx, 0], tm);
@@ -219,7 +222,8 @@ export async function lireTextePdf(octets) {
         case 'TJ': for (const e of Array.isArray(a[0]) ? a[0] : []) { if (typeof e === 'number') tm = mul([1, 0, 0, 1, (-e / 1000) * g.fs * g.th, 0], tm); else if (e?.s !== undefined) montrer(e.s); } break;
         case 'BI': { const f = /\sEI(?=\s)/g; f.lastIndex = L.pos; L.pos = f.exec(t) ? f.lastIndex : t.length; break; }
         case 'Do': {
-          const x = formes.get(a[0]?.n), d = dict(x);
+          const x = formes.get(a[0]?.n), d = dict(x), genre = val(d.get('Subtype'))?.n;
+          if (genre === 'Image') vu.images++; else if (genre === 'Form') vu.formes++;
           if (prof < 8 && formesVues++ < 500 && val(d.get('Subtype'))?.n === 'Form') { const m = liste(d.get('Matrix')).map(val); await dessiner(await contenu(x), d.get('Resources') ?? res, m.length === 6 ? mul(m, g.ctm) : g.ctm, items, prof + 1); }
           break;
         }
@@ -249,7 +253,67 @@ export async function lireTextePdf(octets) {
       if (propres.length) lignes.push({ page: i + 1, cellules: propres });
     }
   }
-  if (!lignes.length) return { erreur: 'sans-texte', lignes };
+  if (!lignes.length) {
+    const connus = ['FlateDecode', 'LZWDecode', 'ASCII85Decode', 'ASCIIHexDecode', 'RunLengthDecode', 'DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode', 'Crypt', 'Type0', 'Type1', 'TrueType', 'Type3', 'MMType1'];
+    const compte = (noms) => { const m = new Map(); for (const n of noms) { const k = connus.includes(n) ? n : 'autre'; m.set(k, (m.get(k) ?? 0) + 1); } return [...m].map(([k, n]) => `${k} ${n}`).join(', ') || 'aucun'; };
+    const dicos = [...objets.values()].map(({ o }) => o).filter((o) => o instanceof Map), contenus = [];
+    for (const { d } of pages.slice(0, 60)) { const c = d.get('Contents'); for (const x of Array.isArray(val(c)) ? val(c) : [c]) contenus.push((await contenu(x)).length); }
+    // how the page is drawn when it holds no text: letters may be shapes (fills) or pictures. Only counts and typical sizes are told.
+    const T = { remplis: 0, traits: 0, m: 0, l: 0, c: 0, re: 0, decoupes: 0, masques: 0 }, formesDe = new Map(), hauts = [], larges = [], sous = [], places = [], dessins = [];
+    for (const [np, { d, res }] of pages.slice(0, 60).entries()) {
+      let t = ''; const c = d.get('Contents'), xo = dict(dict(res).get('XObject'));
+      for (const x of Array.isArray(val(c)) ? val(c) : [c]) t += `${await contenu(x)}\n`;
+      const L = lecteur(t), pile = []; let ctm = [1, 0, 0, 1, 0, 0], a = [], pts = [], ns = 0, sp = [];
+      const P = (x, y) => [x * ctm[0] + y * ctm[2] + ctm[4], x * ctm[1] + y * ctm[3] + ctm[5]];
+      let ici = [0, 0];
+      for (let o; (o = L.lire()) !== undefined;) {
+        if (!o || o.op === undefined) { a.push(o); if (a.length > 2000) a = []; continue; }
+        const v = a.map((x) => (typeof x === 'number' ? x : 0)), op = o.op, nomDo = a[0]?.n; a = [];
+        if (op === 'q') pile.push(ctm); else if (op === 'Q') ctm = pile.pop() ?? ctm;
+        else if (op === 'cm' && v.length === 6) ctm = mul(v, ctm);
+        else if (op === 'm' || op === 'l') { T[op]++; if (op === 'm') ns++; ici = [v[0] ?? 0, v[1] ?? 0]; pts.push(ici); if (op === 'm' || !sp.length) sp.push([]); sp.at(-1).push(P(...ici)); }
+        else if (op === 'c' || op === 'v' || op === 'y') { T.c++; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+          const q = op === 'v' ? [...ici, ...v] : op === 'y' ? [...v, v[2], v[3]] : v; if (q.length !== 6 || !sp.length) continue;
+          for (let i = 1; i <= 6; i++) { const k = i / 6, u = 1 - k, e = [u ** 3, 3 * u * u * k, 3 * u * k * k, k ** 3]; sp.at(-1).push(P(e[0] * ici[0] + e[1] * q[0] + e[2] * q[2] + e[3] * q[4], e[0] * ici[1] + e[1] * q[1] + e[2] * q[3] + e[3] * q[5])); }
+          ici = [q[4], q[5]]; }
+        else if (op === 're') { T.re++; ns++; pts.push([v[0] ?? 0, v[1] ?? 0], [(v[0] ?? 0) + (v[2] ?? 0), (v[1] ?? 0) + (v[3] ?? 0)]); const [x, y, w, h] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0]; sp.push([P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)]); }
+        else if (op === 'W' || op === 'W*') T.decoupes++;
+        else if (/^(?:[fF]|f\*|[bB]\*?)$/.test(op)) {
+          T.remplis++; sous.push(ns);
+          if (pts.length) {
+            const q = pts.map(([x, y]) => [x * ctm[0] + y * ctm[2] + ctm[4], x * ctm[1] + y * ctm[3] + ctm[5]]), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]), min = (k) => k.reduce((p, n) => Math.min(p, n), Infinity), max = (k) => k.reduce((p, n) => Math.max(p, n), -Infinity);
+            larges.push(max(xs) - min(xs)); hauts.push(max(ys) - min(ys));
+            if (hauts.at(-1) < 40 && larges.at(-1) < 400 && dessins.length < 60000) dessins.push({ page: np + 1, sp, pair: op.includes('*') });
+            const cle = q.map(([x, y]) => `${Math.round((x - q[0][0]) * 5)},${Math.round((y - q[0][1]) * 5)}`).join(' ');
+            formesDe.set(cle, (formesDe.get(cle) ?? 0) + 1);
+          }
+          pts = []; ns = 0; sp = [];
+        } else if (op === 'S' || op === 's') { T.traits++; pts = []; ns = 0; sp = []; } else if (op === 'n') { pts = []; ns = 0; sp = []; }
+        else if (op === 'Do') { const x = dict(xo.get(nomDo)); if (val(x.get('ImageMask')) === true) T.masques++; places.push([Math.hypot(ctm[0], ctm[1]), Math.hypot(ctm[2], ctm[3])]); }
+        else if (op === 'BI') { const f = /\sEI(?=\s)/g; f.lastIndex = L.pos; L.pos = f.exec(t) ? f.lastIndex : t.length; }
+      }
+    }
+    const tri = (v) => { const k = [...v].sort((p, n) => p - n), q = (f) => (k.length ? Math.round(k[Math.floor((k.length - 1) * f)] * 10) / 10 : 0); return `${q(0.1)} / ${q(0.5)} / ${q(0.9)}`; };
+    const infos = dict(trailers.map((t) => t.get('Info')).filter(Boolean).pop() ?? dicos.find((o) => o.get('Type')?.n === 'XRef' && o.has('Info'))?.get('Info'));
+    const dit = ['Producer', 'Creator'].map((k) => String(val(infos.get(k))?.s ?? '').replace(/\0/g, '')).join(' ');
+    const logiciels = ['Microsoft', 'Skia', 'Quartz', 'iText', 'Acrobat', 'Distiller', 'Adobe', 'Ghostscript', 'PDFium', 'Chrome', 'Firefox', 'cairo', 'Safari', 'Crystal', 'JasperReports', 'Apache FOP', 'PDFBox', 'OpenText', 'Exstream', 'Aspose', 'Oracle', 'SAP', 'wkhtmltopdf', 'Qt', 'Foxit', 'Samsung', 'Android', 'iOS', 'Word', 'PDFsharp', 'Telerik', 'Syncfusion', 'Prince', 'OpenPDF', 'PDFCreator', 'Bullzip', 'CutePDF', 'Nitro'].filter((n) => dit.toLowerCase().includes(n.toLowerCase()));
+    const structure = [
+      `logiciel : ${logiciels.join(', ') || (dit.trim() ? 'autre' : 'non indiqué')}`,
+      `dessins remplis ${T.remplis}, traits ${T.traits}, découpes ${T.decoupes} ; points m ${T.m}, l ${T.l}, c ${T.c}, re ${T.re}`,
+      `dessins différents ${formesDe.size}, revus 5 fois ou plus ${[...formesDe.values()].filter((n) => n >= 5).length}`,
+      `taille des dessins (pt, petit / moyen / grand) : hauteur ${tri(hauts)}, largeur ${tri(larges)}, morceaux ${tri(sous)}`,
+      `taille des images placées (pt) : largeur ${tri(places.map((p) => p[0]))}, hauteur ${tri(places.map((p) => p[1]))}, masques ${T.masques}`,
+      `images du fichier (pixels) : ${[...new Set(dicos.filter((o) => val(o.get('Subtype'))?.n === 'Image').map((o) => `${Number(val(o.get('Width')))}x${Number(val(o.get('Height')))}`))].slice(0, 12).join(', ') || 'aucune'}`,
+      `pages ${pages.length}, objets ${objets.size}`,
+      `contenus ${contenus.length}, vides ${contenus.filter((n) => !n).length}, taille ${contenus.reduce((a, b) => a + b, 0)}`,
+      `textes ${vu.textes}, sans police ${vu.sansPolice}, invisibles ${vu.invisibles}`,
+      `images ${vu.images}, formes ${vu.formes}, annotations ${pages.reduce((n, { d }) => n + liste(d.get('Annots')).length, 0)}`,
+      `polices : ${compte(dicos.filter((o) => val(o.get('Type'))?.n === 'Font' && !/^CIDFont/.test(val(o.get('Subtype'))?.n ?? '')).map((o) => val(o.get('Subtype'))?.n))}`,
+      `filtres : ${compte(dicos.flatMap((o) => liste(o.get('Filter')).map((f) => val(f)?.n)))}`,
+      `formulaire XFA : ${dicos.some((o) => o.has('XFA')) ? 'oui' : 'non'}`,
+    ].join('\n');
+    return { erreur: 'sans-texte', lignes, structure, dessins };
+  }
   if (trous > lettres / 3) return { erreur: 'illisible', lignes: [] };
   return { lignes };
 }

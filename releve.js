@@ -26,7 +26,7 @@ export function lireReleve(lignes, derniere = 2026) {
   const role = (t) => (RPC.test(t) && !RRQ.test(t) ? 'rpc' : /cotisation|contribution/i.test(t) ? 'cot' : /maxim|plafond/i.test(t) ? 'max' : /revenu|gains|salaire|admissible|earnings/i.test(t) || RRQ.test(t) ? 'revenu' : /^ann[ée]es?$|^years?$/i.test(t.trim()) ? 'annee' : null);
   const etiquette = (t) => /^(?:R\.?R\.?Q\.?|R\.?P\.?C\.?|QPP|CPP)$/i.test(t);
   const milieu = (c) => (c.x + (c.x2 ?? c.x)) / 2;
-  const annees = [], doublons = [], totaux = [], vues = new Set();
+  const annees = [], doublons = [], totaux = [], notees = new Set(), vues = new Set();
   let section = null, entetes = [], apresDonnees = true;
   const ajouter = (year, montants, rpc) => {
     const deja = annees.find((a) => a.year === year && a.rpc === rpc);
@@ -37,6 +37,11 @@ export function lireReleve(lignes, derniere = 2026) {
     const rs = entetes.map((l) => l.reduce((m, h) => (!m || Math.abs(milieu(h) - milieu(cellule)) < Math.abs(milieu(m) - milieu(cellule)) ? h : m), null)).map((h) => role(h.t)).filter((r) => r && r !== 'annee');
     return ['rpc', 'cot', 'max', 'revenu'].find((r) => rs.includes(r)) ?? null;
   };
+  const proche = (l, cellule) => l.reduce((m, h) => (!m || Math.abs(milieu(h) - milieu(cellule)) < Math.abs(milieu(m) - milieu(cellule)) ? h : m), null);
+  /** A short mark under a "Notes" heading: it refers to a note, it is neither an amount nor a reason to leave the year out. */
+  const estNote = (cellule) => cellule.t.length <= 8 && !/\$/.test(cellule.t) && entetes.some((l) => /^(?:notes?|renvois?|remarques?)$/i.test(proche(l, cellule).t.trim()));
+  /** "Total" beside an RRQ and an RPC column is their sum, not the RRQ earnings. */
+  const estSomme = (cellule) => entetes.some((l) => /^total$/i.test(proche(l, cellule).t.trim()) && l.some(({ t }) => RRQ.test(t)) && l.some(({ t }) => RPC.test(t)));
   const PAIRE = /(?:19|20)\d\d\s+\$?\d[\d .,]*\$/g;
   lignes.forEach((l, i) => {
     // "20 500 $ 2011": an amount and the next year set close together come as one cell
@@ -82,8 +87,10 @@ export function lireReleve(lignes, derniere = 2026) {
       const montants = [], noms = nomme; let autre = false, rpcCol = 0, mots = false;
       nomme = [];
       for (const cel of c.slice(k + 1, ans[j + 1] ?? c.length)) {
+        if (estNote(cel)) { notees.add(+c[k].t); continue; }
         const m = montantsDe(cel.t);
-        if (m) { const r = m.length === 1 ? roleDe(cel) : null; if (r === 'rpc') rpcCol++; else if (r === 'cot' || r === 'max') autre = true; else montants.push(...m); }
+        if (m && estSomme(cel)) continue;
+        if (m) { const r = m.length === 1 ? roleDe(cel) : null; if (r === 'rpc') { if (m[0] > 0) rpcCol++; } else if (r === 'cot' || r === 'max') autre = true; else montants.push(...m); }
         else if (/^[-–—]$/.test(cel.t)) { if (!roleDe(cel) || roleDe(cel) === 'revenu') montants.push(null); }
         else if (etiquette(cel.t)) noms.push(cel.t); else mots = true;
       }
@@ -96,7 +103,7 @@ export function lireReleve(lignes, derniere = 2026) {
   annees.sort((a, b) => a.year - b.year);
   totaux.sort((a, b) => b.fort - a.fort);
   const prises = new Set(annees.map((a) => a.year));
-  return { annees, doublons: doublons.sort(), ecartees: [...vues].filter((y) => !prises.has(y)).sort(), totaux, colonnes: Math.max(0, ...annees.filter((a) => !a.rpc).map((a) => a.montants.length)) };
+  return { annees, notees: [...notees].sort(), doublons: doublons.sort(), ecartees: [...vues].filter((y) => !prises.has(y)).sort(), totaux, colonnes: Math.max(0, ...annees.filter((a) => !a.rpc).map((a) => a.montants.length)) };
 }
 
 /** Years whose amount looks wrong: above the year's maximum, or far from both neighbours. */

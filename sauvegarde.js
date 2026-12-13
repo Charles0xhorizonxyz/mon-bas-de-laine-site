@@ -1,30 +1,7 @@
-// A backup is the app itself with the person's data inside: one HTML file that opens without any server.
-// Pure text functions: no DOM, no network.
+// The files people keep: the optional password, and reading one back. Pure text functions: no DOM, no network.
+// A backup of version 0.0.1.0 was a web page with the data inside, between these two marks.
 const DEBUT = '<script id="donnees-perso" type="application/json">';
 const FERME = '<' + '/script>';
-
-/** parts: {css, code, hash, titre, icone}. donnees: the cleaned state. */
-export function assembler(parts, donnees) {
-  const json = JSON.stringify(donnees).replace(/</g, '\\u003c');
-  return `<!doctype html>
-<html lang="fr-CA">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '${parts.hash}'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex">
-<title>${parts.titre}</title>
-<link rel="icon" href="${parts.icone}">
-<style id="style">${parts.css}</style>
-</head>
-<body>
-${DEBUT}${json}${FERME}
-<script id="code" type="module">${parts.code}${FERME}
-</body>
-</html>
-`;
-}
 
 // An optional password the person chooses: AES-GCM 256 with a key derived by PBKDF2-SHA-256, all in the browser
 // (Web Crypto). The password is never stored or sent; without it nobody, not even us, can read the data back.
@@ -52,7 +29,7 @@ export async function dechiffrer(env, mot) {
   } catch { return null; }
 }
 
-/** The data inside a backup file (or a bare JSON file), parsed but not yet cleaned. null when there is none. */
+/** The data inside a file of reports, or inside an old backup, parsed but not yet cleaned. null when there is none. */
 export function extraire(texte) {
   let t = texte;
   const i = texte.indexOf(DEBUT);
