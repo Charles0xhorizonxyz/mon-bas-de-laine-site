@@ -1,4 +1,4 @@
-// The pages that are the same for everyone: learn more, about, the analysis, a result received by link, and the step that opens later.
+// The pages that are the same for everyone: learn more, about, the analysis, and a result received by link.
 // Each one returns its HTML; none of them reads the person's data.
 import { DONNEES } from './donnees.js';
 import { commeReer, HYP } from './rente.js';
@@ -8,8 +8,12 @@ const INITIATIVE = () => externe('https://0xhorizon.xyz', '0xhorizon'), DEPOT = 
 const officiel = (u) => `<p>${externe(u, S.official)}</p>`;
 
 // ---------- learn more: one page per subject ----------
+/** "En savoir plus": every subject on one page, one after the other, with a search box at the top. Each subject is a section; its own titles go one level down. */
 export function plus() {
-  return `<p>${S.plus.intro}</p><ul class="menu">${Object.entries(S.plus.s).map(([k, n]) => `<li>${A(`#plus/${k}`, n, 'lien')}</li>`).join('')}<li>${A('#analyse', t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), 'lien')}</li></ul>`;
+  const bas = (h) => h.replace(/<(\/?)h2([ >])/g, '<$1h3$2');
+  const sujets = [...Object.entries(S.plus.s).map(([k, n]) => [k, n, SUJETS[k]()]), ['analyse', t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), analyse()]];
+  return `<p>${S.plus.intro}</p><p><label for="cherche">${t('Chercher dans ces pages', 'Search these pages')}</label><input type="search" id="cherche" autocomplete="off" placeholder="${t('Par exemple : décès, rendement, REER', 'For example: death, return, RRSP')}"></p><p id="trouves" class="doux" role="status"></p>
+    ${sujets.map(([k, n, h]) => `<section class="sujet" id="sujet-${k}"><h2>${n}</h2>${bas(h)}</section>`).join('')}`;
 }
 export const SUJETS = {
   loi() {
@@ -49,12 +53,6 @@ export function imprimer() {
 export function apropos() {
   const a = S.apropos;
   return `<h2>${a.qui}</h2><p>${a.quiTxt(INITIATIVE())}</p><h2>${a.hyp}</h2>${liste(S.bas.hypTxt)}<p>${A('#plus/methode', a.hypPlus, 'lien')}</p><h2>${a.code}</h2><p>${a.codeTxt}</p><p>${externe(DEPOT, a.codeLien)}</p><h2>${a.joindre}</h2><p>${a.joindreTxt(INITIATIVE())}</p>`;
-}
-
-// ---------- step 4: nothing can be sent yet ----------
-export function contribuer(retour) {
-  return `<p><b>${t('Bientôt.', 'Coming soon.')}</b> ${t('Vous pourrez ajouter votre résultat, sans votre nom, à une base de données ouverte à tous.', 'You will be able to add your result, without your name, to a database open to everyone.')}</p>
-    <p>${t('Pour l’instant, rien n’est envoyé. Vous n’avez rien à faire.', 'For now, nothing is sent. There is nothing for you to do.')}</p>${actions(retour)}`;
 }
 
 // ---------- a result someone sent by link, from the first version of the site ----------

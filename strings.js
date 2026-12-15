@@ -117,7 +117,7 @@ export const FR = {
     },
   },
   bas: {
-    pourquoiTxt: 'Le RRQ n’a pas de compte à votre nom. Vos cotisations vont dans un fonds commun qui paie aussi les rentes d’aujourd’hui, l’invalidité et les survivants. Ce chiffre montre ce que vos cotisations valent avec les rendements du fonds ; il ne dit pas ce que vous recevrez.',
+    pourquoiTxt: 'Ce chiffre montre ce que vos cotisations valent avec les rendements du fonds ; il ne dit pas ce que vous recevrez.',
     deuxieme: 'Votre revenu de certaines années depuis 2024 est égal au premier plafond. Si vous gagniez plus, le relevé l’a peut-être limité : une deuxième cotisation supplémentaire peut manquer.',
     nonCompte: (a) => `${a} de cotisations ne sont pas encore comptées : le rendement d’au moins une année n’est pas publié. Elles ne sont pas traitées comme un rendement de zéro.`,
     ignorees: (n) => (n === 1 ? '1 année non utilisée : montant illisible ou année hors tableau.' : `${n} années non utilisées : montant illisible ou année hors tableau.`),
@@ -160,8 +160,8 @@ export const FR = {
     formeTxt: 'Chaque montant devient MONTANT, chaque année AAAA, les autres nombres N, et les mots hors d’une courte liste « mot ». Relisez avant de copier. Rien n’est envoyé.',
   },
   recu: {
-    estime: 'Les années passées sont estimées : nous retirons l’indexation de chaque 1er janvier (taux de Retraite Québec depuis 2019, vus en extraits ; avant, la hausse des prix ; une année sans taux connu : aucune). Pour un chiffre exact, entrez les montants C-4a de vos relevés 2.',
-    limites: 'Une estimation, pas un solde ni une créance. Une année de cotisation oubliée rend la différence trop basse. Une rente d’invalidité est une assurance : la déduire de ses propres cotisations ne dit pas ce qu’elle vaut. La rente continue la vie durant, et le régime protège aussi en cas d’invalidité et de décès : cela n’est pas compté. La rente peut contenir une part du régime supplémentaire ; elle est déduite ici du régime de base, alors la différence est un peu trop basse.',
+    estime: 'Les années passées sont estimées : nous retirons l’indexation de chaque 1er janvier (taux de Retraite Québec depuis 2019, vus en extraits ; avant, la hausse des prix ; une année sans taux connu : aucune). Pour un chiffre exact, entrez les montants C-4a de vos relevés d’impôt.',
+    limites: 'Une estimation, pas un solde ni une créance. Une année de cotisation oubliée rend ce qui reste trop bas. Une rente d’invalidité est une assurance : la déduire de ses propres cotisations ne dit pas ce qu’elle vaut. La rente continue la vie durant, et le régime protège aussi en cas d’invalidité et de décès : cela n’est pas compté. La rente peut contenir une part du régime supplémentaire. Ici, toute la rente est déduite des cotisations du régime de base : ce qui reste est donc un peu sous-estimé.',
   },
   regimesTab: {
     intro: 'Les rendements annuels que nous avons trouvés, par régime. Une case vide veut dire « non trouvé », jamais zéro.',

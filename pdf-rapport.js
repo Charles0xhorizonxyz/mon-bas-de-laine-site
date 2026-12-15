@@ -1,4 +1,5 @@
-// The report as a PDF, written by hand: text, tables, bars and links, with the fonts every PDF reader has. Pure: no DOM, no network, no dependency.
+// The report as a PDF, written by hand: text, tables, bars and links, with the fonts every PDF reader has. The sock is drawn from logo.js itself. Pure: no DOM, no network, no dependency.
+import { LOGO } from './logo.js';
 const L = 612, H = 792, M = 42, BAS = 56; // Letter, in points
 const ROUGE = '0.702 0.125 0.180', BLEU = '0.169 0.357 0.659', BRUN = '0.200 0.137 0.118', DOUX = '0.420 0.341 0.306', LIGNE = '0.906 0.847 0.765';
 // Helvetica and Helvetica-Bold widths, characters 32 to 126 (Adobe's published metrics)
@@ -26,11 +27,37 @@ function couper(t, taille, gras, large) {
   for (const m of propre(t).split(' ')) { const essai = ici ? `${ici} ${m}` : m; if (ici && largeur(essai, taille, gras) > large) { l.push(ici); ici = m; } else ici = essai; }
   return ici ? [...l, ici] : l;
 }
+const n2 = (v) => String(+(+v).toFixed(3)), teinte = (h) => (h.length === 4 ? h.replace(/[0-9a-f]/gi, '$&$&') : h).match(/[0-9a-f]{2}/gi).map((x) => n2(parseInt(x, 16) / 255)).join(' ');
+/** An SVG path (M, L, C, Q, Z in absolute points) as PDF drawing operators. */
+function trace(d) {
+  const o = [];
+  let x = 0, y = 0;
+  for (const [, c, reste] of d.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {
+    const p = (reste.match(/-?[\d.]+/g) ?? []).map(Number);
+    if (c === 'Z') o.push('h');
+    else if (c === 'Q') { const [a, b, u, v] = p; o.push(`${[x + (2 * (a - x)) / 3, y + (2 * (b - y)) / 3, u + (2 * (a - u)) / 3, v + (2 * (b - v)) / 3, u, v].map(n2).join(' ')} c`); } else o.push(`${p.map(n2).join(' ')} ${{ M: 'm', L: 'l', C: 'c' }[c]}`);
+    if (p.length) [x, y] = p.slice(-2);
+  }
+  return o.join(' ');
+}
+/** The sock of the site, its top left corner at x, y, as high as asked: every shape of the logo, in the same order and colours. */
+function logo(x, y, haut) {
+  const [, , , h] = LOGO.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), k = haut / h, o = [`q ${n2(k)} 0 0 ${n2(-k)} ${n2(x)} ${n2(y)} cm`];
+  const decoupe = LOGO.match(/<clipPath[^>]*><path d="([^"]+)"/)[1];
+  for (const [tout, nom] of LOGO.replace(/<defs>.*?<\/defs>/, '').matchAll(/<\/?(g|path|rect)\b[^>]*>/g)) {
+    if (nom === 'g') { o.push(tout[1] === '/' ? 'Q' : `q ${trace(decoupe)} W n`); continue; }
+    const a = (q) => tout.match(new RegExp(` ${q}="([^"]*)"`))?.[1], fond = a('fill'), trait = a('stroke');
+    o.push([fond && fond !== 'none' ? `${teinte(fond)} rg` : '', trait ? `${teinte(trait)} RG ${n2(a('stroke-width'))} w` : '', nom === 'rect' ? `${['x', 'y', 'width', 'height'].map((q) => n2(a(q) ?? 0)).join(' ')} re` : trace(a('d')), fond && fond !== 'none' ? (trait ? 'B' : 'f') : 'S'].filter(Boolean).join(' '));
+  }
+  return [...o, 'Q'].join('\n');
+}
 /**
  * blocs, in order: { titre }, { texte, doux?, lien? }, { valeur }, { table: { tete?, lignes: [{ c: [text], fort? }], larges?, petit? } },
  * { graphe: { barres: [{ an, rouge, bleu }], argent } }, { page: true }. → Uint8Array
  */
 export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) {
+  // the site's address, wherever a line names it, opens the site when clicked
+  const site = (l, x, y0, taille) => { const i = l.indexOf('monbasdelaine.org'); if (i >= 0) p.liens.push([x + largeur(l.slice(0, i), taille), y0 - 2, x + largeur(l.slice(0, i + 17), taille), y0 + taille, 'https://monbasdelaine.org/']); };
   const pages = [];
   let p, y;
   const T = (t, x, yy, taille, { gras, serif, couleur = BRUN } = {}) => { p.s.push(`BT /${serif ? 'F3' : gras ? 'F2' : 'F1'} ${taille} Tf ${couleur} rg 1 0 0 1 ${x.toFixed(2)} ${yy.toFixed(2)} Tm ${chaine(t)} Tj ET`); };
@@ -38,9 +65,10 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
   const page = () => { p = { s: [], liens: [] }; pages.push(p); for (let x = 0, k = 0; x < L; x += 15, k++) R(x, H - 10, 12, 4, k % 2 ? BLEU : ROUGE); y = H - 40; };
   const place = (h) => { if (y - h < BAS) page(); };
   page();
-  T('Mon bas de laine', M, y, 20, { serif: true }); y -= 24;
-  T(titre, M, y, 12, { gras: true }); y -= 15;
-  for (const l of couper(sousTitre, 9, false, L - 2 * M)) { T(l, M, y, 9, { couleur: DOUX }); y -= 12; }
+  p.s.push(logo(M, H - 22, 48));
+  T('Mon bas de laine', M + 44, H - 45, 20, { serif: true });
+  T(titre, M + 44, H - 62, 12, { gras: true }); y = H - 88;
+  for (const l of couper(sousTitre, 9, false, L - 2 * M)) { T(l, M, y, 9, { couleur: DOUX }); site(l, M, y, 9); y -= 12; }
   y -= 8;
   for (const b of blocs) {
     if (b.page) { page(); continue; }
@@ -84,7 +112,7 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
       y = bas - 26;
     }
   }
-  pages.forEach((q, i) => { p = q; T(pied, M, 30, 7.5, { couleur: DOUX }); const n = `${i + 1} / ${pages.length}`; T(n, L - M - largeur(n, 7.5), 30, 7.5, { couleur: DOUX }); });
+  pages.forEach((q, i) => { p = q; T(pied, M, 30, 7.5, { couleur: DOUX }); site(pied, M, 30, 7.5); const n = `${i + 1} / ${pages.length}`; T(n, L - M - largeur(n, 7.5), 30, 7.5, { couleur: DOUX }); });
   // the file: objects, then where each one starts
   const o = [`<< /Type /Catalog /Pages 2 0 R /Lang (${langue}) /ViewerPreferences << /DisplayDocTitle true >> >>`, '', ...['Helvetica', 'Helvetica-Bold', 'Times-Bold'].map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`), `<< /Title ${chaine(`Mon bas de laine - ${titre}`)} >>`], ids = [];
   for (const q of pages) {

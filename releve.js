@@ -121,7 +121,7 @@ export function masquer(lignes) {
   return lignes.map(({ page, cellules }) => {
     const mots = cellules.flatMap(({ t }) => t.match(/\p{L}[\p{L}\p{M}’'-]*/gu) ?? []), clair = mots.some((m) => FORTS.test(m)) && mots.every((m) => FORTS.test(m) || PETITS.test(m));
     return `${page}| ${cellules.map(({ x, t }) => {
-      const v = /^(?:19|20)\d\d$/.test(t) ? 'AAAA' : montantsDe(t) ? montantsDe(t).map(() => 'MONTANT').join(' ') : t.split(/\s+/).map((m) => (/\d/.test(m) ? 'N' : clair ? m.replace(/[^\p{L}’'-]/gu, '') : /\p{L}/u.test(m) ? 'mot' : '?')).join(' ').replace(/(?:N ?)+/g, 'N ').trim();
+      const v = /^(?:19|20)\d\d$/.test(t) ? 'AAAA' : montantsDe(t) ? montantsDe(t).map(() => 'MONTANT').join(' ') : t.split(/\s+/).map((m) => (/^(?:C-?\d[a-f]?|RL-2)$/i.test(m) ? m : /\d/.test(m) ? 'N' : clair ? m.replace(/[^\p{L}’'-]/gu, '') : /\p{L}/u.test(m) ? 'mot' : '?')).join(' ').replace(/(?:N ?)+/g, 'N ').trim();
       return `${Math.round(x / 40)}:${v}`;
     }).join(' | ')}`;
   }).join('\n');

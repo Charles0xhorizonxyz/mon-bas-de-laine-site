@@ -3,10 +3,12 @@
 import { DONNEES } from './donnees.js';
 import { LOGO, ICONE } from './logo.js';
 import { VERSION } from './version.js';
-import { picture, anneesDeRente, bilan, rapprocher, valueOf, lastYear } from './valeur.js';
+import { picture, anneesDeRente, indexationDe, bilan, rapprocher, valueOf, lastYear } from './valeur.js';
 import { lireTextePdf } from './pdf.js';
 import { FORMES } from './formes.js';
+import { pageContribuer, SANS_REPONSE } from './contribuer.js';
 import { lireReleve, masquer, douteux } from './releve.js';
+import { lireReleve2, estReleve2 } from './releve2.js';
 import { regimeDe, lirePublic } from './public.js';
 import { renteCommencee } from './rente.js';
 import { MAX_RECUE, nettoyer, nettoyerListe, nomPropre, memeNom, ranger, fusionner, enFichier, duFichier, rendementMoyen } from './rapports.js';
@@ -14,7 +16,7 @@ import { rapportsAnciens, sansPersonne } from './anciens.js';
 import { pdfRapport } from './pdf-rapport.js';
 import { extraire, chiffrer, dechiffrer, estChiffre } from './sauvegarde.js';
 import { langue, choisirLangue, S, t, FIN, DERNIERE, RET, REGIMES, nomRegime, $, $$, esc, argent, entier, pct, entre, periode, moisAnnee, jour, mois, ICI, aujourdhui, externe, actions, A, B, L, tab, tel, bouton } from './outils.js';
-import { plus, SUJETS, imprimer, apropos, contribuer, recu, analyse } from './pages.js';
+import { plus, SUJETS, imprimer, apropos, recu, analyse } from './pages.js';
 
 // one person at a time
 // one file per plan: for the RRQ `earnings` is the year's work earnings; for the RREGOP and the RRPE, the year's contributions
@@ -24,8 +26,11 @@ let plan = 'rrq', D = dossiers.rrq; // the plan being entered or checked
 const prendrePlan = (p) => { plan = p; D = dossiers[p]; };
 const entres = () => REGIMES.filter((k) => dossiers[k].lignes.length), confirmes = () => REGIMES.filter((k) => dossiers[k].confirme);
 // recoit: does the person already get the RRQ pension? null until answered. rente: { debut, age, montant } once confirmed
-// recues: { year: amount } typed from the yearly slips (relevé 2, C-4a); they replace our estimate for those years
-let recoit = null, rente = null, recues = {}, prestations = [], colonnes = null;
+// recues: { year: amount } from the yearly slips (relevé 2, C-4a), read or typed; they replace our estimate for those years
+// lus2: what the last loading of slips gave, for the words on the page: years read, years to type, files refused
+let recoit = null, rente = null, recues = {}, prestations = [], colonnes = null, lus2 = null;
+let revoir = null, revoirR = false; // a plan already checked, or the slips, whose years are shown again at step 1
+let partage = false, reponses = { ...SANS_REPONSE }; // step 4: was this report added to the database, and the answers given for it
 const estimeesDe = (debut, montant) => anneesDeRente(debut, ICI(), montant, DONNEES.indexation, DONNEES.cpi) ?? [];
 const recuesDe = (debut, montant) => estimeesDe(debut, montant).map((x) => (x.year <= FIN && x.year in recues ? { year: x.year, amount: recues[x.year], lu: true } : x));
 /** The years a slip can exist for and that count in the result: from the first pension to the last published return. */
@@ -35,22 +40,22 @@ function origineRecues() {
   const l = anneesRecues(), lus = l.filter((x) => x.lu).map((x) => x.year);
   if (!l.length) return '';
   return !lus.length ? t('Les rentes des années passées sont estimées : nous retirons la hausse de chaque 1er janvier.', 'The pensions of past years are estimated: we take off the increase of each January 1.')
-    : lus.length === l.length ? t('Les rentes reçues viennent des montants de vos relevés 2.', 'The pensions received come from the amounts on your RL-2 slips.')
-      : t(`Rentes reçues : montants de vos relevés 2 pour ${lus.join(', ')} ; les autres années sont estimées.`, `Pensions received: amounts from your RL-2 slips for ${lus.join(', ')}; the other years are estimated.`);
+    : lus.length === l.length ? t('Les rentes reçues viennent des montants de vos relevés d’impôt.', 'The pensions received come from the amounts on your tax slips.')
+      : t(`Rentes reçues : montants de vos relevés d’impôt pour ${lus.join(', ')} ; les autres années sont estimées.`, `Pensions received: amounts from your tax slips for ${lus.join(', ')}; the other years are estimated.`);
 }
 
 // ---------- kept on this device ----------
 const CLE_LISTE = 'mbl-rapports', CLE_COURS = 'mbl-en-cours';
 let ouvert = null; // the name of the report being worked on, null when it has none yet
-const instantane = () => nettoyer({ dossiers, recoit, rente, recues });
+const instantane = () => nettoyer({ dossiers, recoit, rente, recues, partage });
 function rapports() { try { return nettoyerListe(JSON.parse(localStorage.getItem(CLE_LISTE))); } catch { return []; } }
 function ecrireRapports(l) { try { if (l.length) localStorage.setItem(CLE_LISTE, JSON.stringify(l)); else localStorage.removeItem(CLE_LISTE); return true; } catch { return false; } }
 /** The work in progress, so that a refresh loses nothing. This tab only: it goes when the tab is closed. */
-function retenir() { try { sessionStorage.setItem(CLE_COURS, JSON.stringify({ plan, ouvert, colonnes, donnees: instantane() })); } catch { /* not allowed: only the refresh is lost */ } }
+function retenir() { try { sessionStorage.setItem(CLE_COURS, JSON.stringify({ plan, ouvert, colonnes, recoit, reponses, donnees: instantane() })); } catch { /* not allowed: only the refresh is lost */ } }
 function mettre(d) {
   for (const k of REGIMES) dossiers[k] = d?.dossiers[k] ?? vide();
   recoit = d?.recoit ?? null; rente = d?.rente ?? null; recues = { ...d?.recues }; prestations = rente ? recuesDe(rente.debut, rente.montant) : [];
-  colonnes = null;
+  colonnes = lus2 = revoir = null; revoirR = false; partage = d?.partage ?? false; reponses = { ...SANS_REPONSE };
   prendrePlan(REGIMES.find((k) => dossiers[k].lignes.length) ?? 'rrq');
 }
 function reprendre() {
@@ -60,6 +65,8 @@ function reprendre() {
     mettre(nettoyer(x.donnees)); ouvert = x.ouvert && rapports().some((y) => y.nom === x.ouvert) ? x.ouvert : null;
     if (REGIMES.includes(x.plan)) prendrePlan(x.plan);
     colonnes = x.colonnes ?? null;
+    if (x.recoit === 'oui') recoit = 'oui'; // answered, the dates still to come
+    for (const k of Object.keys(SANS_REPONSE)) if (/^[a-z0-9.]{0,12}$/.test(x.reponses?.[k])) reponses[k] = x.reponses[k];
   } catch { mettre(null); }
 }
 // What version 0.0.1.0 kept in this browser becomes reports, once. Its own copy stays until the person erases the report.
@@ -130,6 +137,11 @@ function ouvrir(titre, html) {
   if (!dialogue.open) dialogue.showModal();
   bouton('fermer', () => dialogue.close());
 }
+dialogue.addEventListener('click', (e) => { const r = dialogue.getBoundingClientRect(); if (e.target === dialogue && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialogue.close(); });
+const AIDES = new Map();
+/** A "?" beside a section's title; its text opens in a window. Nothing when there is nothing to explain. */
+const aide = (titre, textes) => { const l = textes.filter(Boolean); if (!l.length) return ''; const k = String(AIDES.size); AIDES.set(k, { titre, html: l.map((m) => `<p>${m}</p>`).join('') }); return ` <button type="button" class="aide" data-aide="${k}" aria-label="${t('Explications', 'Explanations')} : ${titre}">?</button>`; };
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-aide]'); const x = b && AIDES.get(b.dataset.aide); if (x) ouvrir(x.titre, x.html); });
 const aller = (h) => { if (location.hash === h) rendre(); else location.hash = h; };
 /** Hands a file to the person. */
 function donner(blob, nom) {
@@ -142,55 +154,78 @@ function donner(blob, nom) {
 const RELEVE2 = 'https://www.retraitequebec.gouv.qc.ca/fr/services-ligne-et-outils/releves-impot-et-commande-duplicatas';
 const MON_DOSSIER = 'https://www.retraitequebec.gouv.qc.ca/'; // the home page: "Mon dossier" is a button at the top of every page there
 /** Where the person finds these amounts: the monthly one, then the yearly ones. */
-const ouTrouver = () => `<p class="ou-rente"><b>${t('Où trouver ces montants ?', 'Where are these amounts?')}</b> ${t(`Dans Mon dossier, sur ${externe(MON_DOSSIER, 'le site de Retraite Québec')}. Par mois : section « Vous recevez ». Par année : ${externe(RELEVE2, 'vos relevés 2')}.`, `In Mon dossier, on ${externe(MON_DOSSIER, 'the Retraite Québec site')}. Per month: the section “Vous recevez”. Per year: ${externe(RELEVE2, 'your RL-2 slips')}.`)}</p>`;
-const lienRecues = () => `<p>${A('#recues', t('Entrer les montants de mes relevés 2', 'Enter the amounts from my RL-2 slips'), 'lien')}</p>`;
-/** The pension received, the same on steps 1 and 2: what is known, and the way to change it. */
-function sectionRente() {
-  const l = anneesRecues(), lus = l.filter((x) => x.lu).map((x) => x.year), ok = dossiers.rrq.confirme, lien = (texte) => (ok ? `<p>${A('#rente', texte, 'lien')}</p>` : '');
-  return `<h2>${t('Votre rente du RRQ', 'Your QPP pension')}</h2>${rente ? `${ouTrouver()}${tab(null, [[t('Reçue depuis', 'Received since'), t(`${moisAnnee(rente.debut)}, à ${rente.age} ans`, `${moisAnnee(rente.debut)}, at age ${rente.age}`)], [t('Par mois aujourd’hui, avant impôt', 'Per month today, before tax'), argent(rente.montant)], ...(l.length ? [[t(`Reçu jusqu’à la fin de ${FIN}`, `Received to the end of ${FIN}`), argent(l.reduce((a, x) => a + x.amount, 0))], [t('Années entrées selon vos relevés 2', 'Years entered from your RL-2 slips'), lus.length ? lus.join(', ') : t('Aucune', 'None')]] : [])], 'ma-rente')}${lien(t('Modifier ma rente', 'Change my pension'))}${ok && l.length ? lienRecues() : ''}`
-    : recoit === 'non' ? `<p>${t('Vous ne la recevez pas encore.', 'You do not receive it yet.')}</p>${lien(t('Changer ma réponse', 'Change my answer'))}`
-      : `<p>${t('Vous la recevez déjà ?', 'Do you already receive it?')} ${ok ? t('Indiquez-la : elle compte dans le résultat.', 'Enter it: it counts in the result.') : t('Nous vous poserons la question après vos cotisations.', 'We will ask you after your contributions.')}</p>${ouTrouver()}${lien(t('Répondre', 'Answer'))}`}`;
-}
+const ouTrouver = () => `<p class="ou-rente"><b>${t('Où trouver ces montants ?', 'Where are these amounts?')}</b> ${t(`Dans Mon dossier, sur ${externe(MON_DOSSIER, 'le site de Retraite Québec')}. Par mois : page « Mes prestations », ligne « Rente de retraite » ; la date de début y est aussi. Par année : ${externe(RELEVE2, 'vos relevés d’impôt')}.`, `In Mon dossier, on ${externe(MON_DOSSIER, 'the Retraite Québec site')}. Per month: the page “Mes prestations”, line “Rente de retraite”; the start date is there too. Per year: ${externe(RELEVE2, 'your tax slips')}.`)}</p>`;
+const lienRecues = () => `<p>${A('#recues', t('Ajouter mes relevés d’impôt', 'Add my tax slips'), 'lien')}</p>`;
 const nomDuRapport = (id = '') => (ouvert ? `<p${id}>${t('Rapport :', 'Report:')} <b>${esc(ouvert)}</b></p>` : '');
+/**
+ * Step 1, "Mes relevés": everything the person enters, in two parts built the same way. A part is empty (what the document is, where to find it with
+ * "Comment l'obtenir", a button to load it, or typing by hand), to check (the table of years with a + in it, "C'est exact", load another, start again),
+ * or done (one line and "Revoir"). Only the pension part can be skipped.
+ */
+const partieVide = ({ quoi, ou, aide, id, bouton, multiple, main, passer = '' }) => `${passer ? `<p>${passer}</p>` : ''}<p>${quoi}</p><p class="doux">${ou} <a href="${aide}">${t('Comment l’obtenir', 'How to get it')}</a></p>
+  <p><label class="btn sec" for="${id}">${bouton}</label><input type="file" id="${id}" class="cache" accept="application/pdf,.pdf"${multiple ? ' multiple' : ''}></p>
+  <p><a href="#1" id="${main}">${t('Entrer les montants à la main', 'Enter the amounts by hand')}</a></p>`;
+/** The end of a part to check: "C'est exact", then load another PDF and start again. */
+const finVerif = (ok, id, autre, multiple, recommencer) => `<p>${B(ok, t('C’est exact', 'This is correct'))}</p><p class="doux"><label class="lien" for="${id}">${autre}</label><input type="file" id="${id}" class="cache" accept="application/pdf,.pdf"${multiple ? ' multiple' : ''}> · <a href="#1" id="${recommencer}">${t('Recommencer', 'Start again')}</a></p>`;
 function pageReleve() {
-  const e = entres();
-  corps.innerHTML = `${venus ? `<p id="venus">${t('Vos données gardées par la version d’avant sont maintenant dans « Mes rapports ». Une rente déjà indiquée est à entrer de nouveau.', 'The data kept by the earlier version is now in “My reports”. A pension you had entered is to be entered again.')}</p>` : ''}${nomDuRapport()}<h2>${t('Vos cotisations', 'Your contributions')}</h2><p>${t('Votre relevé du RRQ, du RREGOP ou du RRPE. Il est lu sur votre appareil et n’est pas envoyé.', 'Your statement from the QPP, the RREGOP or the RRPE. It is read on your device and is not sent.')}</p>
-    ${e.length ? tab([t('Déjà entré', 'Already entered'), t('Années', 'Years'), ''], e.map((k) => [nomRegime(k), periode(dossiers[k].lignes.map((x) => x.year)), `<a href="#2" data-voir="${k}">${t('Corriger', 'Correct')}</a>`]), 'deja') : ''}
+  const e = entres(), verifie = !!colonnes || (D.lignes.length > 0 && (!D.confirme || revoir === plan)), enCours = recoit === 'oui' && (!rente || revoirR);
+  corps.innerHTML = `${venus ? `<p id="venus">${t('Vos données gardées par la version d’avant sont maintenant dans « Mes rapports ». Une rente déjà indiquée est à entrer de nouveau.', 'The data kept by the earlier version is now in “My reports”. A pension you had entered is to be entered again.')}</p>` : ''}${nomDuRapport()}
+    <div class="reste"><p>${t('Vos documents de Retraite Québec, en PDF. Ils sont lus sur votre appareil et ne sont pas envoyés.', 'Your documents from Retraite Québec, as PDFs. They are read on your device and are not sent.')}</p>
+    <h2>${t('1. Vos cotisations', '1. Your contributions')}</h2><div id="verif"></div><div id="ici1"></div>
+    <h2>${t('2. Votre rente du RRQ', '2. Your QPP pension')}</h2><div id="rente2"></div><div id="ici2"></div></div>
     <div id="etat" role="status"></div>
-    <div id="z-rente1">${sectionRente()}</div>
-    ${actions(`<label class="btn" for="pdf">${e.length ? t('Ajouter un relevé (PDF)', 'Add a statement (PDF)') : t('Charger mon relevé (PDF)', 'Load my statement (PDF)')}</label><input type="file" id="pdf" class="cache" accept="application/pdf,.pdf">`, A('#aide', t('Je n’ai pas de PDF', 'I do not have a PDF'), 'sec'), A('#rapports', t('Mes rapports', 'My reports'), 'lien'))}`;
-  $$('[data-voir]').forEach((l) => { l.onclick = () => { prendrePlan(l.dataset.voir); colonnes = null; }; });
-  $('#pdf').onchange = (x) => { const f = x.target.files[0]; x.target.value = ''; if (f) lirePdf(f); };
+    ${actions(A('#2', t('Voir mon rapport', 'See my report'), verifie || enCours ? 'sec' : ''), A('#rapports', t('Mes rapports déjà faits', 'My reports already made'), 'lien'))}`;
+  const z1 = $('#verif');
+  if (verifie) pageVerifier(z1);
+  else if (e.length) z1.innerHTML = `<p class="etat">${e.map((k) => `✓ ${t('Vérifié', 'Checked')} : ${nomRegime(k)}, ${periode(dossiers[k].lignes.map((x) => x.year))}. <a href="#1" data-voir="${k}">${t('Revoir', 'Review')}</a>`).join('<br>')}</p>`;
+  else {
+    z1.innerHTML = partieVide({ quoi: t('Le <b>relevé de participation</b> : vos revenus et vos cotisations, année par année. Au RREGOP ou au RRPE : l’état de participation.', 'The <b>Statement of Participation</b>: your earnings and contributions, year by year. For the RREGOP or the RRPE: the état de participation.'),
+      ou: t('Dans Mon dossier, sur le site de Retraite Québec.', 'In Mon dossier, on the Retraite Québec site.'), aide: '#aide', id: 'pdf', bouton: t('Charger mon relevé de participation (PDF)', 'Load my Statement of Participation (PDF)'), multiple: true, main: 'main1' });
+    $('#main1').onclick = (x) => { x.preventDefault(); saisir(); };
+  }
+  $$('[data-voir]').forEach((l) => { l.onclick = (x) => { x.preventDefault(); prendrePlan(l.dataset.voir); colonnes = null; revoir = l.dataset.voir; viser = 'verif'; rendre(); }; });
+  partieRente($('#rente2'));
+  for (const id of ['pdf', 'pdf-r']) if ($('#' + id)) $('#' + id).onchange = (x) => { const f = [...x.target.files]; x.target.value = ''; if (f.length) charger1(f, id === 'pdf' ? 1 : 2); }; // either kind, sorted out; the reading shows in the part where it was asked
 }
-/** No PDF: where to get the statement, one kind of work at a time, or type what is on paper. */
+/** Opens every PDF chosen at step 1 and sorts them: the yearly slips first, kept, then the statement of contributions, which leads on to step 2. */
+async function charger1(fichiers, partie = 1) {
+  if ($('#ici' + partie) && $('#etat')) $('#ici' + partie).append($('#etat')); // the stripes and any question appear in that part
+  const z = $('#etat'), cette = ++lecture, dire = annonceur(z), ouverts = new Map(), slips = [], releves = [];
+  for (const [i, f] of fichiers.entries()) {
+    await dire(fichiers.length > 1 ? t(`Nous lisons vos relevés : ${i + 1} de ${fichiers.length}…`, `We are reading your statements: ${i + 1} of ${fichiers.length}…`) : t('Nous lisons votre relevé…', 'We are reading your statement…'));
+    const lu = await ouvrirPdf(f, z, dire);
+    if (!z.isConnected || cette !== lecture) return;
+    ouverts.set(f, lu); (!lu.erreur && estReleve2(lu.lignes) ? slips : releves).push(f);
+  }
+  if (slips.length) {
+    if (!(await lireReleves2(slips, ouverts))) return;
+    if (Object.keys(recues).length || lus2?.flous.length) { recoit = 'oui'; revoirR = true; if (!releves.length) { viser = 'rente2'; rendre(); } }
+  }
+  if (releves.length) { viser = 'verif'; lirePdf(releves[0], ouverts.get(releves[0])); } // one statement at a time: each may ask a question
+}
+/** "Comment l'obtenir" for the statement: every case on one page, Québec first; one way back. The same kind of page as for the tax slips. */
 function pageAide() {
   const l = S.releves.liens, parTel = (n) => `<p>${t('Par téléphone :', 'By phone:')} ${tel(n)}</p>`;
-  const pas = `<p class="doux">${t('L’outil ne calcule pas encore ce régime.', 'The tool does not calculate this plan yet.')}</p>`;
-  const AILLEURS = { // name, text, plans that can be typed in
-    quebec: [t('Au Québec', 'In Québec'), `<ol><li>${t(`Ouvrez la page ${externe(l.rrq, 'Relevé de participation')} de Retraite Québec.`, `Open Retraite Québec’s page ${externe(l.rrq, 'Relevé de participation')} (Statement of Participation).`)}</li><li>${t(`Connectez-vous à Mon dossier. Pas de compte ? ${externe(l.compte, 'Créez-le ici')}.`, `Sign in to Mon dossier. No account? ${externe(l.compte, 'Create it here')}.`)}</li><li>${t('Téléchargez le relevé, puis revenez ici.', 'Download the statement, then come back here.')}</li></ol>${parTel('1 800 463-5185')}`, ['rrq']],
-    public: [t('Dans le secteur public', 'In the public sector'), `<p>${t(`RREGOP, RRPE et autres. Demandez l’« état de participation », qui couvre toutes vos années, sur la page ${externe(l.public, 'Relevés des régimes du secteur public')}.`, `RREGOP, RRPE and others. Ask for the “état de participation”, which covers all your years, on the page ${externe(l.public, 'Statements of the public sector plans')}.`)}</p>${parTel('1 800 463-5533')}`, ['rregop', 'rrpe']],
-    construction: [t('Dans la construction', 'In construction'), `<p>${t(`Le relevé est envoyé chaque année par la poste. Voyez la page ${externe(l.ccq, 'Relevés de retraite de la CCQ')}.`, `The statement is mailed every year. See the page ${externe(l.ccq, 'CCQ pension statements')}.`)}</p>${parTel('1 888 842-8282')}${pas}`],
-    canada: [t('Ailleurs au Canada', 'Elsewhere in Canada'), `<p>${t(`Vous vivez au Québec ? Commencez par le relevé du RRQ : il montre aussi vos revenus au RPC. Sinon, voyez la page ${externe(l.rpc, 'Relevé de cotisations au RPC')}.`, `Do you live in Québec? Start with the QPP statement: it also shows your CPP earnings. If not, see the page ${externe(l.rpc, 'CPP Statement of Contributions')}.`)}</p>${pas}`],
-    autre: [t('Chez un autre employeur', 'For another employer'), `<p>${t('Régime municipal, universitaire ou privé : demandez votre relevé annuel aux ressources humaines.', 'Municipal, university or private plan: ask human resources for your annual statement.')}</p>${pas}`],
-  };
-  corps.innerHTML = `<p><label for="ou-sel">${t('Où avez-vous travaillé ?', 'Where did you work?')}</label><select id="ou-sel">${Object.entries(AILLEURS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}</select></p><div id="ou" aria-live="polite"></div>${actions(A('#1', t('J’ai mon relevé en PDF', 'I have my statement as a PDF')), B('papier', t('Entrer les montants à la main', 'Enter the amounts by hand'), true))}`;
-  const maj = () => { const [, texte, plans] = AILLEURS[$('#ou-sel').value]; $('#ou').innerHTML = texte; $('#papier').hidden = !plans; $('#papier').onclick = () => saisir(plans); };
-  $('#ou-sel').onchange = maj; maj();
+  corps.innerHTML = `<p>${t('Le relevé de participation montre vos revenus et vos cotisations, année par année. Retraite Québec l’offre en PDF.', 'The Statement of Participation shows your earnings and contributions, year by year. Retraite Québec offers it as a PDF.')}</p>
+    <ol><li>${t(`Ouvrez la page ${externe(l.rrq, 'Relevé de participation')} de Retraite Québec.`, `Open Retraite Québec’s page ${externe(l.rrq, 'Relevé de participation')} (Statement of Participation).`)}</li><li>${t(`Connectez-vous à Mon dossier. Pas de compte ? ${externe(l.compte, 'Créez-le ici')}.`, `Sign in to Mon dossier. No account? ${externe(l.compte, 'Create it here')}.`)}</li><li>${t('Téléchargez le relevé, puis revenez ici.', 'Download the statement, then come back here.')}</li></ol>${parTel('1 800 463-5185')}
+    <h2>${t('Dans le secteur public', 'In the public sector')}</h2><p>${t(`RREGOP, RRPE et autres. Demandez l’« état de participation », qui couvre toutes vos années, sur la page ${externe(l.public, 'Relevés des régimes du secteur public')}.`, `RREGOP, RRPE and others. Ask for the “état de participation”, which covers all your years, on the page ${externe(l.public, 'Statements of the public sector plans')}.`)}</p>${parTel('1 800 463-5533')}
+    <h2>${t('Ailleurs', 'Elsewhere')}</h2><p>${t(`Dans la construction (${externe(l.ccq, 'relevés de la CCQ')}), ailleurs au Canada (${externe(l.rpc, 'relevé du RPC')}) ou dans le régime d’un autre employeur : l’outil ne calcule pas encore ces régimes. Vous vivez au Québec ? Le relevé du RRQ montre aussi vos revenus au RPC.`, `In construction (${externe(l.ccq, 'CCQ statements')}), elsewhere in Canada (${externe(l.rpc, 'CPP statement')}) or in another employer’s plan: the tool does not calculate these plans yet. Do you live in Québec? The QPP statement also shows your CPP earnings.`)}</p>
+    ${actions(A('#1', t('Revenir à mes relevés', 'Back to my statements')))}`;
 }
 // ---------- the reports of this browser ----------
 /** Before leaving a report: nothing is lost without a yes. */
 function quitter(suite) {
   if (!nonEnregistre()) { suite(); return; }
-  ouvrir(t('Garder ce rapport ?', 'Keep this report?'), `<p>${t('Le rapport en cours n’est pas enregistré.', 'The current report is not saved.')}</p>${actions(B('q-garder', t('Enregistrer d’abord', 'Save it first')), B('q-sans', t('Continuer sans l’enregistrer', 'Continue without saving'), true))}`);
+  ouvrir(t('Garder ce rapport ?', 'Keep this report?'), `<p>${t('Le rapport en cours n’est pas sauvegardé.', 'The current report is not saved.')}</p>${actions(B('q-garder', t('Sauvegarder d’abord', 'Save it first')), B('q-sans', t('Continuer sans le sauvegarder', 'Continue without saving'), true))}`);
   bouton('q-garder', () => garderRapport(suite));
   bouton('q-sans', () => { dialogue.close(); suite(); });
 }
 function pageRapports() {
   const R = rapports(), effacer = t('Effacer', 'Erase');
-  corps.innerHTML = `${R.length ? tab([t('Nom', 'Name'), t('Enregistré le', 'Saved on'), ''], R.map((x, i) => [`<button class="lien" data-rapport="${i}">${esc(x.nom)}</button>`, jour(x.date), `<button class="lien" data-eff="${i}" aria-label="${effacer} ${esc(x.nom)}">${effacer}</button>`]), 'liste') : `<p>${t('Aucun rapport n’est enregistré dans ce navigateur.', 'No report is saved in this browser.')}</p>`}
+  corps.innerHTML = `${R.length ? tab([t('Nom', 'Name'), t('Sauvegardé le', 'Saved on'), ''], R.map((x, i) => [`<button class="lien" data-rapport="${i}">${esc(x.nom)}</button>`, jour(x.date), `<button class="lien" data-eff="${i}" aria-label="${effacer} ${esc(x.nom)}">${effacer}</button>`]), 'liste') : `<p>${t('Aucun rapport n’est sauvegardé dans ce navigateur.', 'No report is saved in this browser.')}</p>`}
     <p>${t('Les rapports restent dans ce navigateur tant que vous n’effacez pas ses données. Pour les garder ailleurs ou les ouvrir sur un autre appareil, utilisez un fichier.', 'The reports stay in this browser until you clear its data. To keep them elsewhere or open them on another device, use a file.')}</p><p id="m-rapports" role="status"></p>
-    ${actions(B('nouveau', t('Nouveau rapport', 'New report')), R.length ? B('tout-garder', t('Enregistrer tous mes rapports dans un fichier', 'Save all my reports in a file'), true) : '', `<label class="lien" for="f-rapports">${t('Ouvrir un fichier de rapports', 'Open a file of reports')}</label><input type="file" id="f-rapports" class="cache" accept=".json,.html,application/json,text/html">`)}`;
-  $$('[data-rapport]').forEach((b) => { b.onclick = () => { const x = R[+b.dataset.rapport]; if (x.nom === ouvert) { aller('#3'); return; } quitter(() => { mettre(x.donnees); ouvert = x.nom; aller(confirmes().length ? '#3' : '#2'); }); }; });
+    ${actions(B('nouveau', t('Nouveau rapport', 'New report')), R.length ? B('tout-garder', t('Sauvegarder tous mes rapports dans un fichier', 'Save all my reports in a file'), true) : '', `<label class="lien" for="f-rapports">${t('Ouvrir un fichier de rapports', 'Open a file of reports')}</label><input type="file" id="f-rapports" class="cache" accept=".json,.html,application/json,text/html">`)}`;
+  $$('[data-rapport]').forEach((b) => { b.onclick = () => { const x = R[+b.dataset.rapport]; if (x.nom === ouvert) { aller('#2'); return; } quitter(() => { mettre(x.donnees); ouvert = x.nom; aller(confirmes().length ? '#2' : '#1'); }); }; });
   $$('[data-eff]').forEach((b) => { b.onclick = () => effacerRapport(R[+b.dataset.eff].nom); });
   bouton('nouveau', () => quitter(() => { mettre(null); ouvert = null; aller('#1'); }));
   if (R.length) bouton('tout-garder', toutGarder);
@@ -218,7 +253,7 @@ function pageRapports() {
 }
 /** Name the current report and keep it here. suite: what the person was about to do. */
 function garderRapport(suite = null) {
-  const garder = t('Enregistrer', 'Save');
+  const garder = t('Sauvegarder', 'Save');
   ouvrir(t('Garder dans ce navigateur', 'Keep in this browser'), `<form id="g-form"><p><label for="nom">${t('Nom du rapport', 'Name of the report')}</label><input type="text" id="nom" maxlength="60" autocomplete="off" value="${esc(ouvert ?? '')}"></p><p class="doux">${t('Il reste dans ce navigateur tant que vous n’effacez pas ses données. Ordinateur partagé ? Préférez le PDF.', 'It stays in this browser until you clear its data. Shared computer? Choose the PDF instead.')}</p><p id="g-msg" role="status"></p>${actions(B('g-ok', garder))}</form>`);
   const champ = $('#nom'), dire = (m) => { $('#g-msg').textContent = m; }; champ.focus(); champ.select();
   let remplacer = '';
@@ -233,14 +268,14 @@ function garderRapport(suite = null) {
     ouvert = nom; retenir();
     if (suite) { dialogue.close(); suite(); return; }
     rendre();
-    ouvrir(t('C’est enregistré', 'Saved'), `<p>${t(`« ${esc(nom)} » vous attend à l’étape 1, sous « Mes rapports ».`, `“${esc(nom)}” is waiting for you at step 1, under “My reports”.`)}</p>${actions(B('g-fini', t('Continuer', 'Continue')), B('g-tout', t('Enregistrer aussi dans un fichier', 'Save in a file too'), true))}`);
+    ouvrir(t('C’est sauvegardé', 'Saved'), `<p>${t(`« ${esc(nom)} » vous attend à l’étape 1, sous « Mes rapports ».`, `“${esc(nom)}” is waiting for you at step 1, under “My reports”.`)}</p>${actions(B('g-fini', t('Continuer', 'Continue')), B('g-tout', t('Sauvegarder aussi dans un fichier', 'Save in a file too'), true))}`);
     bouton('g-fini', () => dialogue.close()); bouton('g-tout', toutGarder);
   };
 }
 /** Every report in one file on the person's device, locked with a password if they want one. */
 function toutGarder() {
   const l = rapports();
-  ouvrir(t('Tous mes rapports dans un fichier', 'All my reports in a file'), `<form id="t-form"><p>${t(`${l.length === 1 ? '1 rapport' : `${l.length} rapports`}, dans un seul fichier. Pour les retrouver, ici ou sur un autre appareil : étape 1, « Mes rapports ».`, `${l.length === 1 ? '1 report' : `${l.length} reports`}, in one file. To get them back, here or on another device: step 1, “My reports”.`)}</p><p><label for="mdp">${t('Mot de passe (facultatif)', 'Password (optional)')}</label><input type="password" id="mdp" autocomplete="new-password"></p><p><label for="mdp2">${t('Le même, encore une fois', 'The same one again')}</label><input type="password" id="mdp2" autocomplete="new-password"></p><p class="doux">${t('Personne ne peut retrouver un mot de passe perdu. Sans mot de passe, toute personne qui a le fichier peut le lire.', 'No one can recover a lost password. Without a password, anyone who has the file can read it.')}</p><p id="f-msg" role="status"></p>${actions(B('fichier', t('Enregistrer le fichier', 'Save the file')))}</form>`);
+  ouvrir(t('Tous mes rapports dans un fichier', 'All my reports in a file'), `<form id="t-form"><p>${t(`${l.length === 1 ? '1 rapport' : `${l.length} rapports`}, dans un seul fichier. Pour les retrouver, ici ou sur un autre appareil : étape 1, « Mes rapports ».`, `${l.length === 1 ? '1 report' : `${l.length} reports`}, in one file. To get them back, here or on another device: step 1, “My reports”.`)}</p><p><label for="mdp">${t('Mot de passe (facultatif)', 'Password (optional)')}</label><input type="password" id="mdp" autocomplete="new-password"></p><p><label for="mdp2">${t('Le même, encore une fois', 'The same one again')}</label><input type="password" id="mdp2" autocomplete="new-password"></p><p class="doux">${t('Personne ne peut retrouver un mot de passe perdu. Sans mot de passe, toute personne qui a le fichier peut le lire.', 'No one can recover a lost password. Without a password, anyone who has the file can read it.')}</p><p id="f-msg" role="status"></p>${actions(B('fichier', t('Sauvegarder le fichier', 'Save the file')))}</form>`);
   $('#t-form').onsubmit = async (ev) => {
     ev.preventDefault();
     const m = $('#mdp').value, dire = (x) => { $('#f-msg').textContent = x; };
@@ -264,27 +299,56 @@ function saisir(plans = REGIMES) {
     if (!k || !(d >= 1966 && a >= d && a <= DERNIERE)) { $('#msg-creer').textContent = k ? t(`Entrez deux années, de 1966 à ${DERNIERE}.`, `Enter two years, from 1966 to ${DERNIERE}.`) : t('Choisissez le relevé.', 'Choose the statement.'); return; }
     prendre([], {}, k);
     D.lignes = Array.from({ length: a - d + 1 }, (_, i) => ({ year: d + i, earnings: null }));
-    aller('#2');
+    viser = 'verif'; aller('#1'); rendre();
   });
 }
-let modeles = null, lecture = 0;
+let modeles = null, lecture = 0, viser = null; // viser: the part of step 1 to come back to after the page is drawn again
 /** While a statement is read or a question is asked, the rest of step 1 steps aside. */
-const cacherReste = (x) => { $('#corps > .actions').hidden = $('#z-rente1').hidden = x; };
-async function lirePdf(f) {
-  const z = $('#etat'), cette = ++lecture;
-  const dire = async (m) => { // drawn before the heavy work starts; the stripes move on their own even while the page is busy
-    if (!$('#lecture')) { z.innerHTML = `<div id="lecture"><div class="laine" aria-hidden="true"><i></i></div><p id="lecture-txt"></p><p class="doux">${t('Votre relevé reste sur votre appareil.', 'Your statement stays on your device.')}</p></div>`; cacherReste(true); z.scrollIntoView({ block: 'nearest' }); }
-    $('#lecture-txt').textContent = m;
-    await new Promise((g) => { requestAnimationFrame(() => setTimeout(g, 60)); });
-  };
-  const debut = Date.now();
-  await dire(t('Nous lisons votre relevé…', 'We are reading your statement…'));
+const cacherReste = () => {}; // the page stays as it is while a file is read or a question asked: only the part concerned shows it (founder, 2026-12-15)
+const annonceur = (z) => async (m) => { // drawn before the heavy work starts; the stripes move on their own even while the page is busy
+  if (!$('#lecture')) { z.innerHTML = `<div id="lecture"><div class="laine" aria-hidden="true"><i></i></div><p id="lecture-txt"></p><p class="doux">${t('Votre relevé reste sur votre appareil.', 'Your statement stays on your device.')}</p></div>`; cacherReste(true); z.scrollIntoView({ block: 'nearest' }); }
+  $('#lecture-txt').textContent = m;
+  await new Promise((g) => { requestAnimationFrame(() => setTimeout(g, 60)); });
+};
+/** The lines of a PDF, its letters recognised by their shape when it holds no text. → { lignes, formes } or { erreur, structure }. */
+async function ouvrirPdf(f, z, dire) {
   let lu;
   try { lu = f.size > 30e6 ? { erreur: 'echec' } : await lireTextePdf(new Uint8Array(await f.arrayBuffer())); } catch { lu = { erreur: 'echec' }; }
   if (lu.erreur === 'sans-texte' && lu.dessins?.length > 20 && z.isConnected) { // letters drawn as shapes
     await dire(t('Nous reconnaissons les chiffres, un par un…', 'We are recognising the digits, one by one…'));
     try { const l = FORMES.lire(lu.dessins, modeles ??= FORMES.modelesEcran()); if (l.length) lu = { lignes: l, formes: true }; } catch { /* stays "no text" */ }
   }
+  return lu;
+}
+/** Reads the slips, one after the other. A year read twice with two amounts is for the person to settle. */
+async function lireReleves2(fichiers, ouverts = new Map()) {
+  const z = $('#etat'), cette = ++lecture, dire = annonceur(z), r = { lus: [], flous: [], refus: [], apres: [], forme: '' }, vus = new Map(), debut = Date.now();
+  for (const [i, f] of fichiers.entries()) {
+    await dire(fichiers.length > 1 ? t(`Nous lisons vos relevés d’impôt : ${i + 1} de ${fichiers.length}…`, `We are reading your tax slips: ${i + 1} of ${fichiers.length}…`) : t('Nous lisons votre relevé d’impôt…', 'We are reading your tax slip…'));
+    const lu = ouverts.get(f) ?? await ouvrirPdf(f, z, dire), x = lu.erreur ? null : lireReleve2(lu.lignes, new Date().getFullYear());
+    if (!z.isConnected || cette !== lecture) return;
+    const refus = (raison) => { r.refus.push({ nom: f.name, raison }); r.forme ||= lu.structure ?? masquer(lu.lignes ?? []); };
+    if (lu.erreur) refus(lu.erreur); else if (x.autre) refus('autre'); else if (!x.annees.length || (!x.releve2 && !x.annees.some((a) => a.montant))) refus(x.releve2 ? 'vide' : 'pas-r2');
+    else for (const a of x.annees) {
+      if (!a.montant) r.forme ||= masquer(lu.lignes);
+      if (a.year > FIN) { if (!r.apres.includes(a.year)) r.apres.push(a.year); continue; }
+      if (!vus.has(a.year)) vus.set(a.year, new Set());
+      vus.get(a.year).add(a.montant ?? 'flou');
+    }
+  }
+  await new Promise((g) => { setTimeout(g, Math.max(0, 900 - (Date.now() - debut))); });
+  if (!z.isConnected || cette !== lecture) return;
+  for (const [y, s] of vus) { const m = [...s].filter((v) => v !== 'flou'); if (m.length === 1) { recues[y] = m[0]; r.lus.push(y); } else { r.flous.push(y); if (m.length) delete recues[y]; } }
+  for (const k of ['lus', 'flous', 'apres']) r[k].sort();
+  lus2 = r;
+  if (rente) prestations = recuesDe(rente.debut, rente.montant);
+  viser = 'rente2'; rendre();
+  return true;
+}
+async function lirePdf(f, dejaLu = null) {
+  const z = $('#etat'), cette = ++lecture, dire = annonceur(z), debut = Date.now();
+  if (!dejaLu) await dire(t('Nous lisons votre relevé…', 'We are reading your statement…'));
+  const lu = dejaLu ?? await ouvrirPdf(f, z, dire);
   if (z.isConnected && cette === lecture) { await dire(t('Nous cherchons vos années…', 'We are looking for your years…')); await new Promise((g) => { setTimeout(g, Math.max(0, 900 - (Date.now() - debut))); }); } // long enough to be seen
   if (!z.isConnected || cette !== lecture) return;
   z.innerHTML = ''; cacherReste(false);
@@ -315,7 +379,7 @@ async function lirePdf(f) {
       if (!r.annees.length) { rate(t('Aucune cotisation par année n’a été reconnue.', 'No yearly contributions were recognised.'), [k]); return; }
       if (r.cotisation < 0) { prendre([], {}, k); colonnes = { k, rangs: r.annees, noms: r.colonnes, info }; } else prendre(r.annees.map((x) => ({ year: x.year, earnings: x.montants[r.cotisation] })), info, k);
     }
-    location.hash = '#2';
+    viser = 'verif'; if (location.hash === '#1') rendre(); else location.hash = '#1';
   };
   if (lu.lignes.some((l) => l.cellules.some((c) => c.t.includes('monbasdelaine.org')))) { rate(t('C’est un rapport de Mon bas de laine, pas un relevé officiel.', 'This is a report from Mon bas de laine, not an official statement.')); return; }
   const k = regimeDe(lu.lignes);
@@ -335,28 +399,27 @@ function prendre(l, info, p = 'rrq') {
     if (m) raison[x.year] = m;
   }
   D.avis = { ...info, raison }; D.confirme = false; colonnes = null;
-  if (p === 'rrq') { recoit = rente = null; recues = {}; prestations = []; }
+  if (p === 'rrq') { rente = null; prestations = []; if (!Object.keys(recues).length) recoit = lus2 = null; } // slips loaded with the statement stay
 }
 // ---------- 2. check ----------
 const pourquoi = (r) => ({
   ecartee: t('Vue dans le relevé, mais pas comprise.', 'Seen in the statement, but not understood.'), doublon: t('Plusieurs lignes pour cette année : additionnez-les au besoin.', 'Several lines for this year: add them up if needed.'),
   incertain: t('Montant incertain : entrez-le.', 'Uncertain amount: enter it.'), loin: t('Loin des autres années, ou au-dessus du maximum.', 'Far from the other years, or above the maximum.'),
 }[r]);
-function pageVerifier() {
+function pageVerifier(z) {
   if (colonnes) {
     const { k, rangs: lignes, noms, info } = colonnes;
-    corps.innerHTML = `<p>${noms.length > 1 ? t('Votre relevé montre plusieurs montants par année.', 'Your statement shows several amounts per year.') : t('Voici les montants trouvés.', 'Here are the amounts found.')} ${k === 'rrq' ? t('Lequel est votre revenu de travail au RRQ ?', 'Which one is your work earnings under the QPP?') : t(`Lequel est ce que vous avez cotisé au ${nomRegime(k)} ?`, `Which one is what you contributed to the ${nomRegime(k)}?`)}</p><div class="actions">${noms.map((n, i) => `<button class="btn sec" data-col="${i}">${n ? `${esc(n)}<br>` : ''}${lignes.slice(0, 2).map((x) => `${x.year}${t(' :', ':')} ${x.montants[i] == null ? t('vide', 'empty') : argent(x.montants[i])}`).join('<br>')}</button>`).join('')}${L('aucun', t('Aucun : entrer à la main', 'None: enter by hand'))}</div>`;
-    $$('[data-col]').forEach((b) => { b.onclick = () => { prendre(lignes.map((x) => ({ year: x.year, earnings: x.montants[+b.dataset.col] ?? null })), info, k); rendre(); }; });
+    z.innerHTML = `<p>${noms.length > 1 ? t('Votre relevé montre plusieurs montants par année.', 'Your statement shows several amounts per year.') : t('Voici les montants trouvés.', 'Here are the amounts found.')} ${k === 'rrq' ? t('Lequel est votre revenu de travail au RRQ ?', 'Which one is your work earnings under the QPP?') : t(`Lequel est ce que vous avez cotisé au ${nomRegime(k)} ?`, `Which one is what you contributed to the ${nomRegime(k)}?`)}</p><div class="actions">${noms.map((n, i) => `<button class="btn sec" data-col="${i}">${n ? `${esc(n)}<br>` : ''}${lignes.slice(0, 2).map((x) => `${x.year}${t(' :', ':')} ${x.montants[i] == null ? t('vide', 'empty') : argent(x.montants[i])}`).join('<br>')}</button>`).join('')}${L('aucun', t('Aucun : entrer à la main', 'None: enter by hand'))}</div>`;
+    $$('[data-col]').forEach((b) => { b.onclick = () => { prendre(lignes.map((x) => ({ year: x.year, earnings: x.montants[+b.dataset.col] ?? null })), info, k); viser = 'verif'; rendre(); }; });
     bouton('aucun', () => saisir([k]));
     return;
   }
   const a = D.avis, r = plan === 'rrq', trouve = bonnes().length, vues = D.lignes.filter((x) => a.raison[x.year]), autres = D.lignes.filter((x) => !a.raison[x.year]), plusAn = t('Ajouter une année', 'Add a year');
   const champ = (x) => `<label class="an"><span>${x.year}</span><input type="text" inputmode="decimal" autocomplete="off" data-an="${x.year}" aria-label="${r ? t('Revenu de', 'Earnings of') : t('Cotisation de', 'Contribution of')} ${x.year}" placeholder="${t('aucun', 'none')}" value="${x.earnings === null ? '' : argent(x.earnings)}"></label>`;
-  const notes = [a.formes ? t('Dans ce PDF, les chiffres sont des dessins, reconnus à leur forme : comparez-les bien.', 'In this PDF, the digits are drawings, recognised by their shape: compare them closely.') : '', a.notees?.length ? S.entrer.pdfNotes(a.notees.join(', ')) : '', a.rpc ? S.entrer.pdfRpc(a.rpc) : ''].filter(Boolean);
-  corps.innerHTML = `<h2>${t(`Vos cotisations au ${nomRegime(plan)}`, `Your contributions to the ${nomRegime(plan)}`)}</h2><p>${trouve ? `${trouve === 1 ? t('1 année trouvée', '1 year found') : t(`${trouve} années trouvées`, `${trouve} years found`)}. ${t('Comparez avec votre relevé. Touchez un montant pour le corriger.', 'Compare with your statement. Touch an amount to correct it.')}` : `${r ? t('Entrez le revenu inscrit pour chaque année.', 'Enter the earnings recorded for each year.') : t('Entrez ce que vous avez cotisé pour chaque année.', 'Enter what you contributed for each year.')} ${t('Laissez vide si vous n’avez pas cotisé.', 'Leave empty if you did not contribute.')}`}</p>
-    ${vues.length ? `<h3>${t('À vérifier d’abord', 'To check first')}</h3><div class="doutes">${vues.map((x) => `${champ(x)}<p class="doux">${pourquoi(a.raison[x.year])}</p>`).join('')}</div><h3>${t('Les autres années', 'The other years')}</h3>` : ''}${notes.map((n) => `<p class="doux">${n}</p>`).join('')}
-    <div class="annees">${autres.map(champ).join('')}</div><p id="concorde" class="doux" role="status"></p>${r ? sectionRente() : ''}
-    ${actions(B('exact', t('C’est exact', 'This is correct')), B('plus-an', plusAn, true), a.pdf ? L('rien', t('Rien ne correspond : entrer à la main', 'Nothing matches: enter by hand')) : '')}`;
+  z.innerHTML = `<h3>${t(`À vérifier : vos cotisations au ${nomRegime(plan)}`, `To check: your contributions to the ${nomRegime(plan)}`)}</h3><p>${trouve ? `${trouve === 1 ? t('1 année trouvée', '1 year found') : t(`${trouve} années trouvées`, `${trouve} years found`)}. ${t('Comparez avec votre relevé. Chaque montant peut être modifié : touchez-le pour le corriger.', 'Compare with your statement. Every amount can be changed: touch it to correct it.')}` : `${r ? t('Entrez le revenu inscrit pour chaque année.', 'Enter the earnings recorded for each year.') : t('Entrez ce que vous avez cotisé pour chaque année.', 'Enter what you contributed for each year.')} ${t('Laissez vide si vous n’avez pas cotisé.', 'Leave empty if you did not contribute.')}`}</p>
+    ${vues.length ? `<h4>${t('À vérifier d’abord', 'To check first')}</h4><div class="doutes">${vues.map((x) => `${champ(x)}<p class="doux">${pourquoi(a.raison[x.year])}</p>`).join('')}</div><h4>${t('Les autres années', 'The other years')}</h4>` : ''}
+    <div class="annees">${autres.map(champ).join('')}<button type="button" class="an plus-an" id="plus-an"><span aria-hidden="true">+</span> ${plusAn}</button></div><p id="concorde" class="doux" role="status"></p>
+    ${finVerif('exact', 'pdf', t('Charger un autre relevé (PDF)', 'Load another statement (PDF)'), true, 'recommencer1')}`;
   const total = () => {
     // a line that only mentions contributions may be something else: it can confirm, but only a line named as a total can warn
     // more than one employee share is normal for self-employed years (both shares paid) and for work outside Québec; less is not
@@ -376,93 +439,128 @@ function pageVerifier() {
       i.value = x.earnings === null ? '' : argent(x.earnings);
       total();
     };
+    i.oninput = () => { if (nombre(i.value) !== null) $('#exact').disabled = false; }; // same as part 2
     i.onkeydown = (e) => { if (e.key === 'Enter') { const l = $$('[data-an]'); (l[l.indexOf(i) + 1] ?? $('#exact')).focus(); } };
   });
-  if (a.pdf) bouton('rien', () => saisir([plan]));
   bouton('plus-an', () => {
-    ouvrir(plusAn, `<p><label for="n-an">${t('Année', 'Year')}</label><input type="number" id="n-an" min="1966" max="${DERNIERE}"></p><p id="n-msg" role="status"></p>${actions(B('n-ok', t('Ajouter', 'Add')))}`);
+    ouvrir(plusAn, `<p><label for="n-an">${t('Année', 'Year')}</label><input type="number" id="n-an" min="1966" max="${DERNIERE}"></p><p><label for="n-m">${r ? t('Revenu de travail de l’année ($)', 'Work earnings for the year ($)') : t('Cotisation de l’année ($)', 'Contribution for the year ($)')}</label><input type="text" id="n-m" inputmode="decimal" autocomplete="off"></p><p id="n-msg" role="status"></p>${actions(B('n-ok', t('Ajouter', 'Add')))}`);
     bouton('n-ok', () => {
-      const y = +$('#n-an').value;
+      const y = +$('#n-an').value, brut = $('#n-m').value.trim(), v = brut === '' ? null : nombre(brut);
       if (!(Number.isInteger(y) && y >= 1966 && y <= DERNIERE) || D.lignes.some((x) => x.year === y)) { $('#n-msg').textContent = S.entrer.pdfAjoutMal; return; }
-      D.lignes.push({ year: y, earnings: null }); D.lignes.sort((p, q) => p.year - q.year);
-      dialogue.close(); pageVerifier(); $(`[data-an="${y}"]`).focus();
+      if (brut !== '' && v === null) { $('#n-msg').textContent = t('Ce montant n’est pas un nombre.', 'This amount is not a number.'); return; }
+      D.lignes.push({ year: y, earnings: v }); D.confirme = false; if (D.avis.pdf) D.avis.corrige = true; D.lignes.sort((p, q) => p.year - q.year);
+      dialogue.close(); viser = 'verif'; rendre(); $(`[data-an="${y}"]`)?.focus();
     });
   });
   bouton('exact', () => {
     const change = !D.confirme;
     D.confirme = true;
     if (change && plan === 'rrq' && rente?.estime) { rente = null; prestations = []; } // the estimate came from the earnings: to confirm again
-    aller(plan === 'rrq' && !pretRente() ? '#rente' : '#3'); // already answered, and shown on this page: not asked again
+    revoir = null; viser = 'verif'; rendre(); // the statements again: the pension part is there; Continuer then leads on
   });
+  $('#recommencer1').onclick = (x) => { x.preventDefault(); prendre([], {}, plan); revoir = null; viser = 'verif'; rendre(); };
   total();
 }
 
-/** Second screen of step 2: one question, two answers, and our estimate to confirm. */
-function pageRente() {
-  const maintenant = new Date(), cetAn = maintenant.getFullYear(), ceMois = maintenant.getMonth() + 1, l = bonnes(dossiers.rrq), premier = Math.max(1967, Math.min(...l.map((x) => x.year)) + 1);
+/** What the last loading gave, in words. */
+function ditLus2() {
+  if (!lus2) return '';
+  const { lus, flous, refus, apres, forme } = lus2, POURQUOI = {
+    'pas-pdf': t('ce fichier n’est pas un PDF', 'this file is not a PDF'), protege: t('il est protégé. Ouvrez-le, imprimez-le en PDF, puis chargez cette copie', 'it is protected. Open it, print it to PDF, then load that copy'), 'sans-texte': t('c’est peut-être une image', 'it may be an image'),
+    autre: t('il ne vient pas du RRQ, mais d’un autre régime', 'it does not come from the QPP, but from another plan'), vide: t('aucune année n’a été trouvée', 'no year was found'), 'pas-r2': t('ce n’est pas un relevé d’impôt', 'it is not a tax slip'),
+  };
+  return `<div id="lus2">${lus.length ? `<p><b>${lus.length === 1 ? t('1 relevé d’impôt lu :', '1 tax slip read:') : t(`${lus.length} relevés d’impôt lus :`, `${lus.length} tax slips read:`)}</b> ${lus.join(', ')}.</p>` : ''}${flous.length ? `<p><b>${t('À entrer vous-même :', 'To enter yourself:')}</b> ${flous.join(', ')}. ${t('Le montant C-4a n’est pas clair dans le fichier.', 'The C-4a amount is not clear in the file.')}</p>` : ''}${apres.length ? `<p>${t(`Pas gardé : ${apres.join(', ')}. Le calcul s’arrête à la fin de ${FIN}.`, `Not kept: ${apres.join(', ')}. The calculation stops at the end of ${FIN}.`)}</p>` : ''}${refus.map((x) => `<p><b>${t('Pas lu :', 'Not read:')}</b> ${esc(x.nom)}${t(' :', ':')} ${POURQUOI[x.raison] ?? t('il n’a pas pu être ouvert', 'it could not be opened')}.</p>`).join('')}${forme ? `<p><button class="lien" id="forme2">${t('Nous aider à corriger', 'Help us fix this')}</button></p>` : ''}</div>`;
+}
+/**
+ * The pension, from the table of years only: it starts with the first year entered; its amount a month today is a twelfth of the last year, raised each
+ * January since. A year missing in between keeps our estimate. → the rente object the report uses, or null when no year has an amount.
+ */
+function renteDuTableau() {
+  const ys = Object.keys(recues).map(Number).filter((y) => y <= FIN && recues[y] > 0).sort((a, b) => a - b);
+  if (!ys.length) return null;
+  const cetAn = new Date().getFullYear(), der = ys.at(-1);
+  const montant = Math.round(Array.from({ length: cetAn - der }, (_, i) => der + 1 + i).reduce((x, y) => x * (1 + (indexationDe(y, DONNEES.indexation, DONNEES.cpi) ?? 0) / 100), recues[der] / 12));
+  return { debut: `${ys[0]}-01`, age: null, montant, estime: false, tableau: true };
+}
+/** Part 2 of step 1, the pension, built like part 1: empty, to check, or done. The table of years is the only way to give the pension. */
+let plageR = null; // [first, last] years asked when the amounts are typed by hand, so the table has a line for each
+function partieRente(z) {
   if (recoit !== 'oui') {
-    corps.innerHTML = `<p>${t('Votre rente de retraite du RRQ. Ni la rente de conjoint survivant, ni la Sécurité de la vieillesse.', 'Your QPP retirement pension. Not a surviving spouse’s pension, nor Old Age Security.')}</p>${actions(B('rente-non', t('Non, pas encore', 'No, not yet'), true), B('rente-oui', t('Oui, je la reçois', 'Yes, I receive it'), true))}`;
-    bouton('rente-non', () => { recoit = 'non'; recues = {}; aller('#3'); });
-    bouton('rente-oui', () => { recoit = 'oui'; rendre(); $('#r-an').focus(); });
+    z.innerHTML = partieVide({ quoi: t('Les <b>relevés d’impôt de votre rente</b> (relevé 2), un par année : ils donnent ce que vous avez vraiment reçu.', 'The <b>tax slips for your pension</b> (RL-2), one per year: they give what you really received.'),
+      ou: t('Dans Mon dossier, sur le site de Retraite Québec : un PDF par année.', 'In Mon dossier, on the Retraite Québec site: one PDF per year.'), aide: '#aide-rente', id: 'pdf-r', bouton: t('Charger mes relevés d’impôt (PDF)', 'Load my tax slips (PDF)'), multiple: true, main: 'r-sans',
+      passer: t('Vous ne recevez pas encore votre rente ? Passez cette partie.', 'You do not receive your pension yet? Skip this part.') });
+    if (lus2) { z.insertAdjacentHTML('afterbegin', ditLus2()); if (lus2.forme && $('#forme2')) bouton('forme2', () => ouvrir(t('Nous aider à corriger', 'Help us fix this'), `<p>${/^logiciel/.test(lus2.forme) ? S.entrer.structureTxt : S.entrer.formeTxt}</p><pre>${esc(lus2.forme)}</pre>`)); } // files refused: said, even with nothing kept
+    $('#r-sans').onclick = (x) => { x.preventDefault(); saisirRente(); };
     return;
   }
-  const suite = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
-  const [a0, m0] = rente ? rente.debut.split('-').map(Number) : [0, 7], g0 = rente?.age ?? 65, choisi = (x) => (x ? ' selected' : '');
-  corps.innerHTML = `<div class="deux"><p><label for="r-an">${t('Depuis quelle année\u00a0?', 'Since what year?')}</label><select id="r-an"><option value="">${t('Choisir', 'Choose')}</option>${suite(cetAn - premier + 1, (i) => `<option${choisi(cetAn - i === a0)}>${cetAn - i}</option>`)}</select></p><p><label for="r-mois">${t('Depuis quel mois\u00a0?', 'Since what month?')}</label><select id="r-mois"><option value="7">${t('Je ne sais plus', 'I do not remember')}</option>${mois().map((m, i) => `<option value="${i + 1}"${choisi(rente && i + 1 === m0)}>${m}</option>`).join('')}</select></p></div>
-    <p><label for="r-age">${t('À quel âge ?', 'At what age?')}</label><select id="r-age">${suite(13, (i) => `<option value="${60 + i}"${choisi(60 + i === g0)}>${60 + i}${t(' ans', '')}</option>`)}</select></p>
-    ${ouTrouver()}<div id="r-estime" role="status"></div><div class="actions" id="r-actions"></div>`;
-  const agir = (...b) => { $('#r-actions').innerHTML = b.join('') + L('r-retour', t('Je ne reçois pas encore ma rente', 'I do not receive my pension yet')); bouton('r-retour', () => { recoit = 'non'; rente = null; recues = {}; prestations = []; aller('#3'); }); };
-  const maj = () => {
-    const z = $('#r-estime'), an = +$('#r-an').value, m1 = +$('#r-mois').value, age = +$('#r-age').value;
-    if (!an) { z.innerHTML = ''; agir(); return; }
-    const debut = `${an}-${String(an === cetAn ? Math.min(m1, ceMois) : m1).padStart(2, '0')}`, e = renteCommencee(l, DONNEES, debut, age, cetAn), m = e && Math.round(e.actuel);
-    const garder = (montant) => { rente = { debut, age, montant, estime: montant === m }; prestations = recuesDe(debut, montant); aller(anneesRecues().length ? '#recues' : '#3'); };
-    const total = (x) => { const s = argent(recuesDe(debut, x).reduce((a, k) => a + k.amount, 0)); return t(`En tout, vous avez reçu environ ${s} depuis le début.`, `In all, you have received about ${s} since the start.`); };
-    const entrer = (depart = m) => {
-      z.innerHTML = `<p><label for="r-montant">${t('Combien recevez-vous par mois, avant impôt ?', 'How much do you receive per month, before tax?')}</label><input type="number" id="r-montant" min="1" inputmode="numeric" value="${depart ?? ''}"></p><p id="r-total">${depart ? total(depart) : ''}</p>`;
-      agir(B('r-ok', t('C’est exact', 'This is correct')));
-      const v = () => Number($('#r-montant').value), bon = () => v() > 0 && v() < 5000;
-      $('#r-montant').oninput = () => { $('#r-ok').disabled = !bon(); $('#r-total').textContent = bon() ? total(v()) : ''; };
-      $('#r-ok').disabled = !bon();
-      bouton('r-ok', () => garder(v()));
-    };
-    if (!m || (rente && !rente.estime && rente.debut === debut && rente.age === age)) { entrer(rente?.montant ?? m); return; }
-    z.innerHTML = `<p>${t('Selon vos revenus et la loi, votre rente est d’environ :', 'From your earnings and the law, your pension is about:')}</p><p class="valeur" id="r-valeur">${argent(m)}</p><p>${t('par mois aujourd’hui, avant impôt.', 'per month today, before tax.')} ${total(m)} ${t('Est-ce à peu près ça ?', 'Is that about right?')}</p>`;
-    agir(B('r-oui', t('Oui, c’est ça', 'Yes, that is right')), B('r-corriger', t('Non, corriger le montant', 'No, correct the amount'), true));
-    bouton('r-oui', () => garder(m));
-    bouton('r-corriger', () => { entrer(); $('#r-montant').select(); });
-  };
-  for (const id of ['r-an', 'r-mois', 'r-age']) $('#' + id).onchange = maj;
-  maj();
-}
-
-/** Optional, third screen of step 2: the real yearly amounts. A year left empty keeps our estimate, shown in grey. */
-function pageRecues() {
-  const est = new Map(estimeesDe(rente.debut, rente.montant).map((x) => [x.year, x.amount])), ans = anneesRecues().map((x) => x.year).reverse();
-  corps.innerHTML = `<p><b>${t('Facultatif.', 'Optional.')}</b> ${t('Si vous avez vos relevés 2 de Retraite Québec, entrez le montant <b>C-4a</b> de chaque année (la rente de retraite, à la case C). C’est le total de l’année, avant impôt.', 'If you have your RL-2 slips from Retraite Québec, enter the amount <b>C-4a</b> for each year (the retirement pension, in box C). It is the total for the year, before tax.')}</p>
-    <p>${t('En gris : notre estimation. Elle reste pour les années laissées vides.', 'In grey: our estimate. It stays for the years left empty.')}</p>
-    <div class="annees">${ans.map((y) => `<label class="an"><span>${y}</span><input type="text" inputmode="decimal" autocomplete="off" data-recue="${y}" aria-label="${t('Montant C-4a de', 'C-4a amount of')} ${y}" placeholder="${argent(est.get(y))}" value="${y in recues ? argent(recues[y]) : ''}"></label>`).join('')}</div><p id="c-msg" role="status"></p>
-    <p class="doux">${t('Vous n’avez plus vos relevés ? Retraite Québec les offre dans Mon dossier, et des copies des quatre années précédentes par la poste :', 'You no longer have your slips? Retraite Québec offers them in Mon dossier, and copies of the four previous years by mail:')} ${externe(RELEVE2, t('relevés d’impôt, Retraite Québec', 'tax slips, Retraite Québec'))}.</p>
-    ${actions(B('c-ok', t('Continuer', 'Continue')))}`;
-  const dire = (refus = '') => {
-    const loin = ans.filter((y) => y in recues && (recues[y] < est.get(y) / 2 || recues[y] > est.get(y) * 2)).sort().join(', ');
-    $('#c-msg').textContent = refus || (loin ? t(`Loin de notre estimation : ${loin}. Est-ce bien le total de l’année, et non d’un seul mois ? Si oui, continuez.`, `Far from our estimate: ${loin}. Is it really the total for the year, and not for one month? If so, continue.`) : '');
-  };
+  if (rente && !revoirR) {
+    const l = anneesRecues(), somme = l.reduce((a, x) => a + x.amount, 0);
+    z.innerHTML = `<p class="etat">✓ ${t('Vérifié', 'Checked')} : ${t(`rente reçue de ${periode(l.map((x) => x.year))}, environ ${argent(somme)} en tout.`, `pension received from ${periode(l.map((x) => x.year))}, about ${argent(somme)} in all.`)} <a href="#1" id="r-revoir">${t('Revoir', 'Review')}</a></p>`;
+    $('#r-revoir').onclick = (x) => { x.preventDefault(); revoirR = true; viser = 'rente2'; rendre(); };
+    return;
+  }
+  // to check: every year from the first one to the last calculated, the missing ones in grey
+  const ansLus = Object.keys(recues).map(Number), r0 = renteDuTableau(), est = new Map(r0 ? estimeesDe(r0.debut, r0.montant).map((x) => [x.year, x.amount]) : []);
+  const de = Math.min(...[r0 ? +r0.debut.slice(0, 4) : Infinity, plageR?.[0] ?? Infinity]), a = plageR?.[1] ?? FIN;
+  const ans = [...new Set([...(de <= FIN ? Array.from({ length: Math.max(a, r0 ? FIN : a) - de + 1 }, (_, i) => de + i) : []), ...ansLus, ...(lus2?.flous ?? [])])].filter((y) => y <= FIN).sort((x, y) => x - y);
+  z.innerHTML = `<h3>${t('À vérifier : votre rente du RRQ', 'To check: your QPP pension')}</h3>${ditLus2()}
+    <p>${t('Le montant reçu chaque année, avant impôt : la case C-4a de vos relevés d’impôt. Chaque montant peut être modifié : touchez-le pour le corriger. En gris : notre estimation, pour une année sans montant.', 'The amount received each year, before tax: box C-4a of your tax slips. Every amount can be changed: touch it to correct it. In grey: our estimate, for a year with no amount.')}</p>
+    <div class="annees">${ans.map((y) => `<label class="an"><span>${y}</span><input type="text" inputmode="decimal" autocomplete="off" data-recue="${y}" aria-label="${t('Montant C-4a de', 'C-4a amount of')} ${y}" placeholder="${est.has(y) ? argent(est.get(y)) : t('à entrer', 'to enter')}" value="${y in recues ? argent(recues[y]) : ''}"></label>`).join('')}<button type="button" class="an plus-an" id="plus-r"><span aria-hidden="true">+</span> ${t('Ajouter une année', 'Add a year')}</button></div><p id="c-msg" role="status"></p><p id="r-msg" role="status"></p>
+    ${finVerif('r-ok', 'pdf-r', t('Charger d’autres relevés d’impôt (PDF)', 'Load more tax slips (PDF)'), true, 'r-non')}`;
+  $('#r-non').onclick = (x) => { x.preventDefault(); recoit = null; rente = lus2 = plageR = null; recues = {}; prestations = []; revoirR = false; viser = 'rente2'; rendre(); };
+  if (lus2?.forme && $('#forme2')) bouton('forme2', () => ouvrir(t('Nous aider à corriger', 'Help us fix this'), `<p>${/^logiciel/.test(lus2.forme) ? S.entrer.structureTxt : S.entrer.formeTxt}</p><pre>${esc(lus2.forme)}</pre>`));
+  bouton('plus-r', ajouterRecue);
   $$('[data-recue]').forEach((i) => {
     const y = +i.dataset.recue;
     i.onfocus = () => { i.value = recues[y] ?? ''; i.select(); };
     i.onblur = () => {
       const rien = i.value.trim() === '', v = rien ? null : nombre(i.value), bon = v !== null && v < MAX_RECUE;
       if (rien) delete recues[y]; else if (bon) recues[y] = v;
-      prestations = recuesDe(rente.debut, rente.montant);
       i.value = y in recues ? argent(recues[y]) : '';
-      dire(rien || bon ? '' : t(`Le montant entré pour ${y} n’est pas possible. Il n’a pas été gardé.`, `The amount entered for ${y} is not possible. It was not kept.`));
-      marquer();
+      const autres = Object.entries(recues).filter(([k]) => +k !== y).map(([, x]) => x).sort((p, q) => p - q), med = autres[autres.length >> 1]; // a month typed for a year: far below the others
+      $('#c-msg').textContent = !rien && !bon ? t(`Le montant entré pour ${y} n’est pas possible. Il n’a pas été gardé.`, `The amount entered for ${y} is not possible. It was not kept.`)
+        : bon && med && v < med / 4 ? t(`${y} : ${argent(v)}, loin des autres années. Est-ce bien le total de l’année, et non d’un seul mois ? Si oui, continuez.`, `${y}: ${argent(v)}, far from the other years. Is it really the total for the year, and not for one month? If so, continue.`) : '';
+      marquer(); $('#r-ok').disabled = !renteDuTableau();
     };
-    i.onkeydown = (e) => { if (e.key === 'Enter') { const l = $$('[data-recue]'); (l[l.indexOf(i) + 1] ?? $('#c-ok')).focus(); } };
+    i.oninput = () => { const v = nombre(i.value); if (v > 0 && v < MAX_RECUE) $('#r-ok').disabled = false; }; // on as soon as a number is typed: a click on it then works
+    i.onkeydown = (k) => { if (k.key === 'Enter') { const s = $$('[data-recue]'); (s[s.indexOf(i) + 1] ?? $('#r-ok')).focus(); } };
   });
-  bouton('c-ok', () => aller('#3'));
-  dire();
+  $('#r-ok').disabled = !renteDuTableau();
+  bouton('r-ok', () => {
+    const r = renteDuTableau();
+    if (!r) { $('#r-msg').textContent = t('Entrez au moins une année avec son montant, ou chargez vos relevés d’impôt.', 'Enter at least one year with its amount, or load your tax slips.'); return; }
+    rente = r; prestations = recuesDe(r.debut, r.montant); revoirR = false; lus2 = plageR = null;
+    viser = 'rente2'; rendre();
+  });
+}
+/** Typing the pension by hand, like the contributions: the first and the last year, then one line per year in the table. */
+function saisirRente() {
+  ouvrir(t('Entrer les montants à la main', 'Enter the amounts by hand'), `<p>${t('Les années où vous avez reçu votre rente du RRQ.', 'The years you received your QPP pension.')}</p><div class="deux"><p><label for="de-r">${t('Première année', 'First year')}</label><input type="number" id="de-r" min="1967" max="${FIN}"></p><p><label for="a-r">${t('Dernière année', 'Last year')}</label><input type="number" id="a-r" min="1967" max="${FIN}" value="${FIN}"></p></div><p id="msg-r" role="status"></p>${actions(B('creer-r', t('Continuer', 'Continue')))}`);
+  bouton('creer-r', () => {
+    const d = +$('#de-r').value, a = +$('#a-r').value;
+    if (!(d >= 1967 && a >= d && a <= FIN)) { $('#msg-r').textContent = t(`Entrez deux années, de 1967 à ${FIN}.`, `Enter two years, from 1967 to ${FIN}.`); return; }
+    recoit = 'oui'; plageR = [d, a]; revoirR = true;
+    dialogue.close(); viser = 'rente2'; rendre();
+  });
+}
+/** "Comment les obtenir" for the tax slips, the same kind of page as for the statement. */
+function pageAideRente() {
+  corps.innerHTML = `<p>${t('Retraite Québec fait un relevé d’impôt par année pour votre rente (relevé 2). Le montant reçu dans l’année est à la case C-4a.', 'Retraite Québec makes one tax slip per year for your pension (RL-2). The amount received in the year is in box C-4a.')}</p>
+    <ol><li>${t(`Connectez-vous à Mon dossier, sur ${externe(MON_DOSSIER, 'le site de Retraite Québec')}.`, `Sign in to Mon dossier, on ${externe(MON_DOSSIER, 'the Retraite Québec site')}.`)}</li><li>${t('Trouvez vos relevés d’impôt : un PDF par année, nommé « Relevé d’impôt ». Téléchargez chaque année.', 'Find your tax slips: one PDF per year, named “Relevé d’impôt”. Download each year.')}</li><li>${t('Revenez ici et chargez-les tous à la fois.', 'Come back here and load them all at once.')}</li></ol>
+    <p>${t(`Une année manque ? Retraite Québec envoie par la poste des copies des quatre années précédentes : ${externe(RELEVE2, 'relevés d’impôt et duplicatas')}. Sur papier ? Dans « Mes relevés », choisissez « Entrer les montants à la main ».`, `A year is missing? Retraite Québec mails copies of the four previous years: ${externe(RELEVE2, 'tax slips and duplicates')}. On paper? In “My statements”, choose “Enter the amounts by hand”.`)}</p>
+    ${actions(A('#1', t('Revenir à mes relevés', 'Back to my statements')))}`;
+}
+/** The + of the slips table: the year and its amount, like the + of the contributions. */
+function ajouterRecue() {
+  ouvrir(t('Ajouter une année', 'Add a year'), `<p><label for="n-an2">${t('Année', 'Year')}</label><input type="number" id="n-an2" min="1967" max="${FIN}"></p><p><label for="n-m2">${t('Montant C-4a de l’année, avant impôt ($)', 'C-4a amount for the year, before tax ($)')}</label><input type="text" id="n-m2" inputmode="decimal" autocomplete="off"></p><p id="n-msg2" role="status"></p>
+    ${actions(B('n-ok2', t('Ajouter', 'Add')))}`);
+  bouton('n-ok2', () => {
+    const y = +$('#n-an2').value, v = nombre($('#n-m2').value);
+    if (!(Number.isInteger(y) && y >= 1967 && y <= FIN) || !(v > 0 && v < MAX_RECUE)) { $('#n-msg2').textContent = t(`Entrez une année de 1967 à ${FIN} et son montant.`, `Enter a year from 1967 to ${FIN} and its amount.`); return; }
+    recues[y] = v; recoit = 'oui'; revoirR = true;
+    if (rente) prestations = recuesDe(rente.debut, rente.montant);
+    dialogue.close(); viser = 'rente2'; rendre();
+  });
 }
 
 // ---------- 3. result ----------
@@ -476,8 +574,8 @@ function monteeMalgre(x, total) {
   const depuis = x.rows.filter((y) => y.year >= debut && y.year <= x.end && y.value > 0).reduce((a, y) => a + y.value, 0);
   if (fin.cumul - depuis <= avant.cumul) return '';
   const tous = anneesRecues().every((y) => y.lu), [r, a, f] = [total, avant.cumul, fin.cumul].map(argent);
-  return t(`Depuis le début de votre rente, vous avez reçu ${tous ? '' : 'environ '}${r}. Malgré cela, la valeur est passée de ${a} à la fin de ${avant.an} à ${f} à la fin de ${fin.an}${depuis > 0 ? ', cotisations versées depuis comprises' : ''}.`,
-    `Since your pension started, you have received ${tous ? '' : 'about '}${r}. Despite that, the value went from ${a} at the end of ${avant.an} to ${f} at the end of ${fin.an}${depuis > 0 ? ', including contributions paid since then' : ''}.`);
+  return t(`Depuis le début de votre rente en ${debut}, vous avez reçu ${tous ? '' : 'environ '}${r}. Pendant cette période, la valeur de vos cotisations est passée de ${a} à la fin de ${avant.an} à ${f} à la fin de ${fin.an}${depuis > 0 ? ', cotisations versées depuis comprises' : ''}.`,
+    `Since your pension started in ${debut}, you have received ${tous ? '' : 'about '}${r}. During this period, the value of your contributions went from ${a} at the end of ${avant.an} to ${f} at the end of ${fin.an}${depuis > 0 ? ', including contributions paid since then' : ''}.`);
 }
 function resumes() {
   const b = S.bas, rrq = dossiers.rrq.confirme, { r, annees } = calcul();
@@ -492,7 +590,7 @@ function resumes() {
     return { k, x: { ...x, net: !!net }, notes, depasse: reste < 0, montee: net ? monteeMalgre(x, net.recu) : '', valeur: argent(Math.max(0, reste)),
       phrase: net ? t('De vos cotisations et de celles de l’employeur, après les rentes reçues, il reste :', 'Of your contributions and those of the employer, after the pensions received, there remains:')
         : c ? t(`Vos cotisations et celles de l’employeur, de ${p}, valent :`, `Your contributions and those of the employer, from ${p}, are worth:`) : t(`Vos cotisations, de ${p}, valent :`, `Your contributions, from ${p}, are worth:`),
-      lignes: [{ c: [t('Cotisé', 'Contributed'), argent(x.counted)], puce: '#B3202E' }, { c: [t('Rendements du fonds', 'Returns of the fund'), argent(x.value - x.counted)], puce: '#2B5BA8' }, { c: [t(`Valeur totale, ${fin}`, `Total value, ${fin}`), argent(x.value)], fort: true },
+      lignes: [{ c: [t('Cotisé', 'Contributed'), argent(x.counted)], puce: '#B3202E' }, { c: [t('Gains dus à la performance du fonds', 'Gains from the fund’s performance'), argent(x.value - x.counted)], puce: '#2B5BA8' }, { c: [t(`Valeur totale, ${fin}`, `Total value, ${fin}`), argent(x.value)], fort: true },
         ...(net ? [{ c: [t('Rentes reçues', 'Pensions received'), moins(net.recu)] }, { c: [t('Rendements en moins depuis ces versements', 'Returns lost since these payments'), moins(x.value - net.recu - net.solde)] }, { c: [t(`Reste, ${fin}`, `Remaining, ${fin}`), argent(reste)], fort: true }] : []),
         { c: [t(`Rendement moyen par année, ${entre(x.annees[0], x.end)}`, `Average return per year, ${entre(x.annees[0], x.end)}`), pct(rendementMoyen(R, x.annees[0], x.end))] }] };
   });
@@ -502,15 +600,26 @@ const pasTotal = () => t('Ces montants ne s’additionnent pas : les régimes et
 const formule = () => t('Les régimes du secteur public promettent une rente calculée selon une formule. Ce chiffre ne dit pas ce que vous recevrez.', 'Public sector plans promise a pension calculated by formula. This figure does not say what you will receive.');
 const PUCE = (c) => `<i class="puce" style="background:${c}"></i>`;
 function pageResultat() {
+  if (!confirmes().length) {
+    const e = entres().length;
+    corps.innerHTML = `<p>${e ? t('Vos cotisations sont chargées. Vérifiez-les dans « Mes relevés » : le rapport vient ensuite.', 'Your contributions are loaded. Check them in “My statements”: the report comes next.') : t('Rien à calculer encore. Chargez votre relevé de participation dans « Mes relevés », ou entrez à la main les montants de votre relevé sur papier.', 'Nothing to calculate yet. Load your Statement of Participation in “My statements”, or enter by hand the amounts from your paper statement.')}</p>${actions(A('#1', e ? t('Les vérifier', 'Check them') : t('Charger mes relevés', 'Load my statements')), e ? '' : B('main', t('Entrer les montants à la main', 'Enter the amounts by hand'), true), e ? '' : A('#aide', t('Obtenir mon relevé', 'Get my statement'), 'lien'))}`;
+    if (!e) bouton('main', () => saisir());
+    return;
+  }
+  if (!pretRente()) { // no value before the pension question is answered
+    corps.innerHTML = `<p>${t('Il reste votre rente : vérifiez ses montants dans « Mes relevés », partie 2, puis « C’est exact ».', 'Your pension is left: check its amounts in “My statements”, part 2, then “This is correct”.')}</p>${actions(A('#rente', t('Les vérifier', 'Check them')))}`;
+    return;
+  }
   const liste = resumes();
-  corps.innerHTML = `${nomDuRapport(' id="nom-rapport"')}${liste.map((q) => `<section data-regime="${q.k}"><h2>${nomRegime(q.k)}</h2><p>${q.phrase}</p>${q.vide ? '' : `<p class="valeur"${q.k === 'rrq' ? ' id="valeur"' : ''}>${q.valeur}</p>${q.depasse ? `<p>${depasse()}</p>` : ''}${q.montee ? `<p id="montee">${q.montee}</p>` : ''}${tab(null, q.lignes.map((l) => ({ ...l, c: [(l.puce ? PUCE(l.puce) : '') + l.c[0], l.c[1]] })), `compte-${q.k}`)}`}${q.notes.map((m) => `<p class="doux">${m}</p>`).join('')}${q.vide ? '' : annees2(q.k, q.x, q.x.net)}</section>`).join('')}${liste.length > 1 ? `<p class="doux" id="pas-total">${pasTotal()}</p>` : ''}
-    ${actions(B('garder', t('Enregistrer ce rapport', 'Save this report')), A('#4', t('Continuer', 'Continue'), 'sec'), A('#detail', t('Voir le détail du calcul', 'See the calculation in detail'), 'lien'))}`;
+  AIDES.clear();
+  corps.innerHTML = `${nomDuRapport(' id="nom-rapport"')}${liste.map((q) => `<section data-regime="${q.k}"><h2>${nomRegime(q.k)}${aide(nomRegime(q.k), q.notes)}</h2><p>${q.phrase}</p>${q.vide ? '' : `<p class="valeur"${q.k === 'rrq' ? ' id="valeur"' : ''}>${q.valeur}</p>${q.depasse ? `<p>${depasse()}</p>` : ''}${q.montee ? `<p id="montee">${q.montee}</p>` : ''}${tab(null, q.lignes.map((l) => ({ ...l, c: [(l.puce ? PUCE(l.puce) : '') + l.c[0], l.c[1]] })), `compte-${q.k}`)}`}${q.vide ? '' : annees2(q.k, q.x, q.x.net)}</section>`).join('')}${liste.length > 1 ? `<p class="doux" id="pas-total">${pasTotal()}</p>` : ''}
+    ${actions(B('garder', t('Sauvegarder ce rapport', 'Save this report')), A('#3', t('Partager mon résultat', 'Share my result'), 'sec'), A('#detail', t('Voir le détail du calcul', 'See the calculation in detail'), 'lien'))}`;
   bouton('garder', enregistrer);
   brancherAnnees(liste.filter((q) => !q.vide).map((q) => [q.k, q.x]));
 }
 /** Two ways to keep the report: the PDF, or this browser. */
 function enregistrer() {
-  ouvrir(t('Enregistrer ce rapport', 'Save this report'), `<p><b>${t('En PDF :', 'As a PDF:')}</b> ${t('le rapport complet, avec toutes vos données et sans votre nom. Pour l’imprimer, le classer ou le montrer.', 'the full report, with all your data and without your name. To print it, file it or show it.')}</p><p><b>${t('Dans ce navigateur :', 'In this browser:')}</b> ${t('pour le rouvrir ici, le corriger ou le mettre à jour.', 'to open it again here, correct it or update it.')}</p><p id="p-msg" role="status"></p>${actions(B('p-pdf', t('Télécharger le PDF', 'Download the PDF')), B('p-ici', t('Garder dans ce navigateur', 'Keep in this browser'), true))}`);
+  ouvrir(t('Sauvegarder ce rapport', 'Save this report'), `<p><b>${t('En PDF :', 'As a PDF:')}</b> ${t('le rapport complet, avec toutes vos données et sans votre nom. Pour l’imprimer, le classer ou le montrer.', 'the full report, with all your data and without your name. To print it, file it or show it.')}</p><p><b>${t('Dans ce navigateur :', 'In this browser:')}</b> ${t('pour le rouvrir ici, le corriger ou le mettre à jour.', 'to open it again here, correct it or update it.')}</p><p id="p-msg" role="status"></p>${actions(B('p-pdf', t('Télécharger le PDF', 'Download the PDF')), B('p-ici', t('Garder dans ce navigateur', 'Keep in this browser'), true))}`);
   bouton('p-pdf', () => {
     const nom = `mon-bas-de-laine-${t('rapport', 'report')}-${aujourdhui()}.pdf`;
     donner(new Blob([enPdf()], { type: 'application/pdf' }), nom);
@@ -526,10 +635,10 @@ function enPdf() {
     if (!q.vide) {
       const R = RET[q.k === 'rrq' ? 'base' : q.k], T2 = rangs(q.k, q.x, q.x.net);
       blocs.push({ valeur: q.valeur }, ...(q.depasse ? [{ texte: depasse() }] : []), ...(q.montee ? [{ texte: q.montee }] : []), { table: { lignes: q.lignes } });
-      if (q.k === 'rrq' && rente) blocs.push({ texte: t(`Rente de retraite du RRQ : environ ${argent(rente.montant)} par mois aujourd’hui, avant impôt, reçue depuis ${moisAnnee(rente.debut)}, à partir de ${rente.age} ans${rente.estime ? ' (estimée selon les revenus et la loi)' : ''}.`, `QPP retirement pension: about ${argent(rente.montant)} a month today, before tax, received since ${moisAnnee(rente.debut)}, from age ${rente.age}${rente.estime ? ' (estimated from the earnings and the law)' : ''}.`) });
+      if (q.k === 'rrq' && rente) blocs.push({ texte: rente.age ? t(`Rente de retraite du RRQ : environ ${argent(rente.montant)} par mois aujourd’hui, avant impôt, reçue depuis ${moisAnnee(rente.debut)}, à partir de ${rente.age} ans${rente.estime ? ' (estimée selon les revenus et la loi)' : ''}.`, `QPP retirement pension: about ${argent(rente.montant)} a month today, before tax, received since ${moisAnnee(rente.debut)}, from age ${rente.age}${rente.estime ? ' (estimated from the earnings and the law)' : ''}.`) : t(`Rente de retraite du RRQ : reçue depuis ${rente.debut.slice(0, 4)}, selon les montants de chaque année ; environ ${argent(rente.montant)} par mois aujourd’hui, avant impôt.`, `QPP retirement pension: received since ${rente.debut.slice(0, 4)}, from the amounts of each year; about ${argent(rente.montant)} a month today, before tax.`) });
       blocs.push({ titre: q.x.net ? t('Ce qui reste, à la fin de chaque année', 'What remains, at the end of each year') : t('La valeur cumulée, à la fin de chaque année', 'The running value, at the end of each year') }, { texte: t(`En rouge : les cotisations. En bleu : les rendements${q.x.net ? ', moins les rentes reçues' : ''}.`, `In red: the contributions. In blue: the returns${q.x.net ? ', less the pensions received' : ''}.`), doux: true },
         { graphe: { argent, barres: evolution(q.x.rows, R, q.x.end, q.x.net ? prestations : []).map((y) => ({ an: y.year, rouge: Math.min(y.amount, y.value), bleu: Math.max(0, y.value - y.amount) })) } },
-        { titre: t('Année par année', 'Year by year') }, { table: { petit: true, tete: T2.tete, larges: T2.tete.map((_, i) => (i ? 1.1 : 0.7)), lignes: [...T2.lignes, { c: T2.total, fort: true }] } }, ...T2.notes.map((m) => ({ texte: m, doux: true })));
+        { titre: t('Année par année', 'Year by year') }, { table: { petit: true, tete: T2.tete, larges: T2.tete.map((_, i) => (i ? 1.1 : 0.7)), lignes: T2.lignes } }, ...T2.notes.map((m) => ({ texte: m, doux: true })));
     }
     blocs.push(...q.notes.map((m) => ({ texte: m, doux: true })));
   }
@@ -543,8 +652,8 @@ function enPdf() {
   if (liste.some((q) => q.k !== 'rrq')) blocs.push({ texte: formule() });
   blocs.push({ titre: t('D’où viennent les rendements', 'Where the returns come from') });
   for (const q of liste.filter((y) => !y.vide)) for (const g of sourcesDe(q.k, q.x.annees[0], q.x.end)) blocs.push({ texte: `${nomRegime(q.k)}, ${entre(g.de, g.a)}${t(' :', ':')} ${g.nom}`, lien: g.url, doux: true });
-  const origine = origines.every((a) => a.pdf) ? t(', à partir du relevé officiel', ', from the official statement') : origines.some((a) => a.ancien) ? '' : t(', à partir de montants entrés à la main', ', from amounts entered by hand');
-  return pdfRapport({ langue: t('fr-CA', 'en-CA'), titre: t('Ce que valent les cotisations de retraite', 'What the pension contributions are worth'), sousTitre: t(`Rapport préparé le ${jour(aujourdhui())} sur monbasdelaine.org (version ${VERSION})${origine}. Sans nom.`, `Report prepared on ${jour(aujourdhui())} at monbasdelaine.org (version ${VERSION})${origine}. No name.`), pied: t('monbasdelaine.org : une estimation, pas un solde', 'monbasdelaine.org: an estimate, not a balance'), blocs });
+  const origine = origines.every((a) => a.pdf) ? t(', à partir de mes relevés officiels', ', from my official statements') : origines.some((a) => a.ancien) ? '' : t(', à partir de montants entrés à la main', ', from amounts entered by hand');
+  return pdfRapport({ langue: t('fr-CA', 'en-CA'), titre: t('Ce que valent mes cotisations de retraite', 'What my pension contributions are worth'), sousTitre: t(`Rapport préparé le ${jour(aujourdhui())} sur monbasdelaine.org (version ${VERSION})${origine}.`, `Report prepared on ${jour(aujourdhui())} at monbasdelaine.org (version ${VERSION})${origine}.`), pied: 'monbasdelaine.org', blocs });
 }
 /**
  * The account, one line a year from the first contribution to the last published return: what came in (a pension received counts as less than nothing),
@@ -570,11 +679,9 @@ function compteAnnuel(k, x, net) {
 function rangs(k, x, net) {
   const c = k === 'rrq', n = entier, L2 = compteAnnuel(k, x, net), zero = pct(0, 0);
   const taux = (an) => pct(DONNEES.rates.find((l) => l.year === an)?.baseEmployee ?? null, 1, 3); // each one's rate, base plan
-  const tete = [t('Année', 'Year'), ...(c ? [t('Revenu admissible', 'Pensionable earnings'), t('Taux de cotisation', 'Contribution rate')] : []), net ? t('Votre cotisation ou rente reçue (−)', 'Your contribution or pension received (−)') : t('Votre cotisation', 'Your contribution'), ...(c ? [t('Cotisation employeur', 'Employer contribution')] : []), t('Rendement du fonds', 'Return of the fund'), t('Gain ou perte', 'Gain or loss'), t('Valeur cumulée', 'Running value'), t('Rendement par année', 'Return per year'), t('Valeur actuelle', 'Present value')];
+  const tete = [t('Année', 'Year'), ...(c ? [t('Revenu admissible', 'Pensionable earnings'), t('Taux de cotisation', 'Contribution rate')] : []), net ? t('Votre cotisation ou rente reçue (−)', 'Your contribution or pension received (−)') : t('Votre cotisation', 'Your contribution'), t('Valeur actuelle', 'Present value'), ...(c ? [t('Cotisation employeur', 'Employer contribution')] : []), t('Rendement du fonds', 'Return of the fund'), t('Gain ou perte', 'Gain or loss'), t('Rendement par année', 'Return per year'), t('Valeur cumulée', 'Running value')];
   const moi = (l) => (c ? l.verse / 2 : l.verse) - l.recu; // nothing that year: 0, never a blank
-  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), l.revenu ? taux(l.an) : zero] : []), n(moi(l)), ...(c ? [n(l.verse / 2)] : []), ...(l.compte ? [pct(l.fonds), n(l.gain), n(l.cumul), pct(l.realise) || zero, n(l.actuelle)] : ['', '', S.bas.nonValide, '', ''])] }));
-  // dollars of different years do not add up: only the present values have a total
-  const total = ['Total', ...tete.slice(1, -1).map(() => ''), n(L2.filter((l) => l.compte).reduce((p, l) => p + l.actuelle, 0))];
+  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), l.revenu ? taux(l.an) : zero] : []), n(moi(l)), l.compte ? n(l.actuelle) : '', ...(c ? [n(l.verse / 2)] : []), ...(l.compte ? [pct(l.fonds), n(l.gain), pct(l.realise) || zero, n(l.cumul)] : ['', '', '', S.bas.nonValide])] }));
   const notes = [
     t(`Montants en dollars.${net ? ' Un montant négatif est une rente reçue.' : ''}${c ? ' Le taux de cotisation est celui du régime de base, pour vous comme pour l’employeur, sur le revenu au-dessus de l’exemption (3\u00a0500\u00a0$ depuis 1996).' : ''}`,
       `Amounts in dollars.${net ? ' A negative amount is a pension received.' : ''}${c ? ' The contribution rate is that of the base plan, for you as for the employer, on earnings above the exemption ($3,500 since 1996).' : ''}`),
@@ -582,14 +689,14 @@ function rangs(k, x, net) {
       `Gain or loss: what the fund earned or lost that year, in dollars. Running value: that of the year before, plus the contributions${net ? ', less the pension received' : ''}, plus the gain or less the loss.`),
     t(`Rendement par année : ce que l’argent de cette année-là a rapporté en moyenne, chaque année, jusqu’à la fin de ${x.end}. Valeur actuelle : ce que cet argent vaut à la fin de ${x.end}. Seules les valeurs actuelles s’additionnent : un dollar d’une année ne vaut pas un dollar d’une autre.${x.end === FIN ? ` Le rendement de ${FIN + 1} n’est pas encore publié.` : ''}`,
       `Return per year: what that year’s money earned on average, each year, to the end of ${x.end}. Present value: what that money is worth at the end of ${x.end}. Only present values add up: a dollar of one year is not worth a dollar of another.${x.end === FIN ? ` The ${FIN + 1} return is not published yet.` : ''}`)];
-  return { tete, lignes, total, notes };
+  return { tete, lignes, notes };
 }
 /** The graph and the whole account, one above the other: touch a year and the graph shows it. */
 function annees2(k, x, net) {
-  const { tete, lignes, total, notes } = rangs(k, x, net), td = (l) => l.map((v) => `<td>${v}</td>`).join(''), titre = t('Année par année', 'Year by year');
-  return `<h2>${titre}</h2><p>${t('Touchez une année du tableau pour la voir sur le graphique.', 'Touch a year in the table to see it on the graph.')}</p><div data-graphe="${k}"><p class="dit" aria-live="polite"></p><div class="dessin"></div></div>
-    <div class="defile" tabindex="0" role="region" aria-label="${nomRegime(k)}, ${titre}"><table class="serre" data-table="${k}"><thead><tr>${tete.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lignes.map((l) => `<tr${l.compte ? ` data-annee="${l.an}"` : ''}>${td(l.compte ? [`<button aria-pressed="false">${l.an}</button>`, ...l.c.slice(1)] : l.c)}</tr>`).join('')}</tbody><tfoot><tr>${td(total)}</tr></tfoot></table></div>
-    ${notes.map((m) => `<p class="doux">${m}</p>`).join('')}`;
+  const { tete, lignes, notes } = rangs(k, x, net), ic = tete.findIndex((h) => /cumulée|Running value/.test(h)), td = (l) => l.map((v, i) => `<td${i === ic ? ' class="cumul"' : ''}>${v}</td>`).join(''), titre = t('Année par année', 'Year by year');
+  const lire = `${x.net ? t('<b>Le graphique</b> montre ce qui reste à la fin de chaque année. En bleu : les rendements, moins les rentes reçues.', '<b>The graph</b> shows what remains at the end of each year. In blue: the returns, less the pensions received.') : t('<b>Le graphique</b> montre la valeur cumulée à la fin de chaque année.', '<b>The graph</b> shows the running value at the end of each year.')} ${t('Touchez une année du tableau pour la voir sur le graphique.', 'Touch a year in the table to see it on the graph.')}`;
+  return `<h2>${titre}${aide(titre, [lire, ...notes])}</h2><div data-graphe="${k}"><p class="dit" aria-live="polite"></p><div class="dessin"></div></div>
+    <div class="defile" tabindex="0" role="region" aria-label="${nomRegime(k)}, ${titre}"><table class="serre" data-table="${k}"><thead><tr>${tete.map((h, i) => `<th${i === ic ? ' class="cumul"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${lignes.map((l) => `<tr${l.compte ? ` data-annee="${l.an}"` : ''}>${td(l.compte ? [`<button aria-pressed="false">${l.an}</button>`, ...l.c.slice(1)] : l.c)}</tr>`).join('')}</tbody></table></div>`;
 }
 function brancherAnnees(plans) {
   for (const [k, x] of plans) {
@@ -603,7 +710,7 @@ function brancherAnnees(plans) {
       // a year with contributions: the graph follows them alone. Without: the same graph, that year brought forward
       $('.dit', g).innerHTML = y ? `<b>${an}${deux}</b> ${t(`${argent(y.amount)} versés, qui valent <b>${argent(y.value)}</b> à la fin de ${x.end}.`, `${argent(y.amount)} paid in, worth <b>${argent(y.value)}</b> at the end of ${x.end}.`)}${l.recu ? ` ${t('Rentes reçues :', 'Pensions received:')} ${argent(l.recu)}.` : ''}${retour}`
         : l ? `<b>${an}${deux}</b> ${l.recu ? t(`${argent(l.recu)} de rentes reçues.`, `${argent(l.recu)} of pensions received.`) : t('aucune cotisation.', 'no contribution.')} ${l.gain < 0 ? t('Perte du fonds :', 'Loss of the fund:') : t('Gain du fonds :', 'Gain of the fund:')} ${argent(Math.abs(l.gain))}. ${t('Valeur cumulée :', 'Running value:')} <b>${argent(l.cumul)}</b>.${retour}`
-          : `<b>${x.net ? t('Ce qui reste', 'What remains') : t('La valeur cumulée', 'The running value')}</b>, ${t('à la fin de chaque année.', 'at the end of each year.')}${x.net ? t(' En bleu : les rendements, moins les rentes reçues.', ' In blue: the returns, less the pensions received.') : ''}`;
+          : '';
       $('.dessin', g).innerHTML = graphique(y ? [y] : x.rows, R, x.end, !y && x.net ? prestations : []);
       if (l) $('.dit button', g).onclick = () => montrer(null);
       if (l && !y) $$('.bar', g).forEach((b) => { b.style.opacity = +b.dataset.an === an ? 1 : 0.3; });
@@ -625,7 +732,7 @@ function pageDetail() {
     ${rrq ? `<h2>${t('Votre part et celle de l’employeur', 'Your share and the employer’s')}</h2><p>${t('Votre employeur doit payer autant que vous', 'Your employer must pay as much as you')} (${externe('https://www.legisquebec.gouv.qc.ca/fr/document/lc/R-9#se:52', t('art. 52 de la loi', 's. 52 of the law'))}). ${t('À votre compte, vous avez payé les deux parts.', 'If you were self-employed, you paid both shares.')}</p>${tab(['', t('Cotisé', 'Contributed'), t('Vaut', 'Worth')], [[t('Votre part', 'Your share'), argent(r.base.counted / 2), argent(r.base.value / 2)], [t('Les deux parts', 'Both shares'), argent(r.base.counted), argent(r.base.value)]], 'ma-part')}${rente ? `<p class="doux">${t('Avant les rentes reçues.', 'Before the pensions received.')}</p>` : ''}
       ${r.supp.counted > 0 ? `<h2>${t('Le régime supplémentaire', 'The additional plan')}</h2><p>${t(`Depuis 2019, compté à part : ${argent(r.supp.counted)} cotisés, qui valent ${argent(r.supp.value)}.`, `Since 2019, counted separately: ${argent(r.supp.counted)} contributed, worth ${argent(r.supp.value)}.`)}</p>` : ''}
       <h2>${t('Et dans un REER ?', 'And in an RRSP?')}</h2><p>${A('#analyse', t('Lire l’analyse : le RRQ comparé à un REER', 'Read the analysis: the QPP compared with an RRSP'), 'lien')}</p>
-      ${rente ? `${l.length ? `<h2>${t('Les rentes reçues', 'The pensions received')}</h2>${tab([t('Année', 'Year'), t('Reçu', 'Received'), 'Source'], l.map((y) => [y.year, argent(y.amount), y.lu ? t('Relevé 2', 'RL-2 slip') : t('Estimation', 'Estimate')]), 'recues')}${lienRecues()}` : ''}<h2>${t('Les limites de ce calcul', 'The limits of this calculation')}</h2><p>${origineRecues()} ${S.recu.limites}</p>` : ''}` : ''}
+      ${rente ? `${l.length ? `<h2>${t('Les rentes reçues', 'The pensions received')}</h2>${tab([t('Année', 'Year'), t('Reçu', 'Received'), 'Source'], l.map((y) => [y.year, argent(y.amount), y.lu ? t('Relevé d’impôt', 'tax slip') : t('Estimation', 'Estimate')]), 'recues')}${lienRecues()}` : ''}<h2>${t('Les limites de ce calcul', 'The limits of this calculation')}</h2><p>${origineRecues()} ${S.recu.limites}</p>` : ''}` : ''}
     ${confirmes().map((k) => { const x = k === 'rrq' ? { annees, end: r.base.end } : calculAutre(k); return x.annees.length ? officiels(k, x.annees[0], x.end) : ''; }).join('')}`;
 }
 /** The documents the returns come from: [{ de, a, nom, url }]. */
@@ -681,26 +788,55 @@ function brancherBulle() {
   });
 }
 
-// ---------- the four steps ----------
-const pretRente = () => !dossiers.rrq.confirme || recoit === 'non' || !!rente;
+// ---------- 4. add it to the database ----------
+/** Step 3: why share, exactly what is shared, then the optional questions and the button. */
+function pagePartage() {
+  const z = corps;
+  const c = dossiers.rrq, { r, annees } = calcul(), a = c.avis;
+  if (rente && !reponses.rente) Object.assign(reponses, { situation: 'rente', rente: String(rente.montant) });
+  pageContribuer(z, {
+    resultat: c.confirme && annees.length ? { premiereAnnee: annees[0], cotise: r.base.counted, valeur: r.base.value, net: !!rente, source: a.pdf ? (a.corrige ? 'corrige' : 'pdf') : a.ancien ? 'ancien' : 'main' } : null,
+    reponses, deja: partage, rapports: confirmes().length > 0,
+    ajoute() {
+      const propre = ouvert && !nonEnregistre();
+      partage = true;
+      if (propre) ecrireRapports(rapports().map((x) => (x.nom === ouvert ? { ...x, donnees: instantane() } : x))); // so it is not added twice
+      rendre();
+    },
+  });
+}
+
+// ---------- the three steps ----------
+const pretRente = () => !dossiers.rrq.confirme || recoit !== 'oui' || !!rente; // part 2 left alone: no pension
 const ETAPES = [
-  { nom: () => t('Relevés', 'Statements'), titre: () => t('Mes relevés', 'My statements'), page: pageReleve, libre: () => true, fait: () => entres().length > 0 || !!colonnes },
-  { nom: () => t('Vérifier', 'Check'), titre: () => t('Est-ce exact ?', 'Is this correct?'), page: pageVerifier, libre: () => D.lignes.length > 0 || !!colonnes, fait: () => entres().length > 0 && entres().every((k) => dossiers[k].confirme) && pretRente() },
-  { nom: () => t('Rapport', 'Report'), titre: () => t('Mon rapport', 'My report'), page: pageResultat, libre: () => confirmes().length > 0, fait: () => confirmes().length > 0 && pretRente() },
-  { nom: () => t('Contribuer', 'Contribute'), titre: () => t('Contribuer', 'Contribute'), page: () => { corps.innerHTML = contribuer(confirmes().length ? A('#3', t('Revenir à mon rapport', 'Back to my report')) : A('#1', t('Commencer par mon relevé', 'Start with my statement'))); }, libre: () => true, fait: () => false },
+  { nom: () => t('Mes relevés', 'My statements'), titre: () => t('Mes relevés', 'My statements'), page: pageReleve, libre: () => true, fait: () => entres().length > 0 && entres().every((k) => dossiers[k].confirme) && pretRente() },
+  { nom: () => t('Mon rapport', 'My report'), titre: () => t('Mon rapport', 'My report'), page: pageResultat, libre: () => true, fait: () => !!ouvert && !nonEnregistre() },
+  { nom: () => t('Partager', 'Share'), titre: () => t('Partager mon résultat', 'Share my result'), page: pagePartage, libre: () => true, fait: () => partage },
 ];
 // every other page: one way back, in the place of the steps
 const texte = (f) => () => { corps.innerHTML = f(); };
 const versPlus = () => ['#plus', S.plus.titre];
+/** "En savoir plus" on one page: the search keeps the subjects that hold every word typed, accents and capitals aside. */
+function pagePlus() {
+  corps.innerHTML = plus();
+  if ($('#imprimer')) bouton('imprimer', imprimer);
+  const norme = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), l = $$('.sujet'), textes = l.map((x) => norme(x.textContent));
+  $('#cherche').oninput = (e) => {
+    const mots = norme(e.target.value).split(/\s+/).filter(Boolean);
+    let n = 0;
+    l.forEach((x, k) => { x.hidden = !mots.every((m) => textes[k].includes(m)); if (!x.hidden) n++; });
+    $('#trouves').textContent = !mots.length ? '' : n ? t(n === 1 ? '1 sujet trouvé.' : `${n} sujets trouvés.`, n === 1 ? '1 topic found.' : `${n} topics found.`) : t(`Aucun sujet ne contient « ${e.target.value.trim()} ».`, `No topic contains “${e.target.value.trim()}”.`);
+  };
+}
 const PAGES = {
-  rente: { etape: 2, titre: () => (recoit === 'oui' ? t('Votre rente du RRQ', 'Your QPP pension') : t('Recevez-vous déjà votre rente ?', 'Do you already receive your pension?')), page: pageRente, libre: () => dossiers.rrq.confirme },
-  recues: { etape: 2, titre: () => t('Les rentes que vous avez reçues', 'The pensions you have received'), page: pageRecues, libre: () => dossiers.rrq.confirme && anneesRecues().length > 0 },
-  aide: { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Obtenir mon relevé de cotisations', 'Get my statement of contributions'), page: pageAide },
+  rente: { etape: 1, titre: () => ETAPES[0].titre(), page: () => { revoirR = recoit === 'oui'; history.replaceState(null, '', '#1'); pageReleve(); $('#rente2')?.scrollIntoView(); } }, // the pension is part 2 of step 1
+  recues: { etape: 1, titre: () => ETAPES[0].titre(), page: () => { revoirR = recoit === 'oui'; history.replaceState(null, '', '#1'); pageReleve(); $('#rente2')?.scrollIntoView(); } },
+  aide: { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Obtenir mon relevé de participation', 'Get my Statement of Participation'), page: pageAide },
+  'aide-rente': { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Obtenir mes relevés d’impôt', 'Get my tax slips'), page: pageAideRente },
   rapports: { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Mes rapports', 'My reports'), page: pageRapports },
-  detail: { retour: () => ['#3', ETAPES[2].titre()], titre: () => t('Le détail du calcul', 'The calculation in detail'), page: pageDetail, libre: () => confirmes().length > 0 && pretRente() },
+  detail: { retour: () => ['#2', ETAPES[1].titre()], titre: () => t('Le détail du calcul', 'The calculation in detail'), page: pageDetail, libre: () => confirmes().length > 0 && pretRente() },
   analyse: { retour: () => (PAGES.detail.libre() ? ['#detail', PAGES.detail.titre()] : versPlus()), titre: () => t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), page: texte(analyse) },
-  plus: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.plus.titre, page: texte(plus) },
-  ...Object.fromEntries(Object.entries(SUJETS).map(([k, f]) => [`plus/${k}`, { retour: versPlus, titre: () => S.plus.s[k], page: () => { texte(f)(); if (k === 'deces') bouton('imprimer', imprimer); } }])),
+  plus: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.plus.titre, page: pagePlus }, // #plus/<subject> opens it at that subject
   apropos: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.apropos.titre, page: texte(apropos) },
   partage: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => t('Quelqu’un vous a envoyé ce résultat', 'Someone sent you this result'), page: () => { corps.innerHTML = recu(location.hash.slice(1)); } },
 };
@@ -710,12 +846,13 @@ function rendre() {
   if (dialogue.open) dialogue.close();
   $('#bulle').style.display = 'none';
   retenir();
-  let nom = location.hash.slice(1), i = /^[1-4]$/.test(nom) ? +nom : 1;
+  let nom = location.hash.slice(1);
+  if (nom === '4') { history.replaceState(null, '', '#3'); nom = '3'; } // the old number of the sharing step
+  let i = /^[123]$/.test(nom) ? +nom : 1;
   if (nom.startsWith('partage=')) nom = 'partage';
   let p = Object.hasOwn(PAGES, nom) ? PAGES[nom] : nom.startsWith('plus/') ? PAGES.plus : null;
-  if (p?.libre && !p.libre()) { p = null; i = 3; }
+  if (p?.libre && !p.libre()) { p = null; i = 2; }
   while (!p && !ETAPES[i - 1].libre()) i--;
-  if (!p && i === 3 && !pretRente()) p = PAGES.rente; // no value before the pension question is answered
   if (p?.etape) i = p.etape;
   const e = p ?? ETAPES[i - 1], titre = e.titre(), retour = p?.retour?.();
   const pas = `<ol class="pas" id="parcours">${ETAPES.map((x, k) => { const ici = k + 1 === i, dedans = `<span class="num">${numero(x, k)}</span>${x.nom()}`; return `<li class="${ici ? 'ici' : ''}${x.fait() ? ' fait' : ''}">${x.libre() ? `<a href="#${k + 1}"${ici ? ' aria-current="step"' : ''}>${dedans}</a>` : `<span>${dedans}</span>`}</li>`; }).join('')}</ol>`;
@@ -724,7 +861,10 @@ function rendre() {
   e.page();
   for (const k of ['plus', 'apropos']) $(`header [href="#${k}"]`).toggleAttribute('aria-current', nom.split('/')[0] === k);
   document.title = e === ETAPES[0] ? S.app : `${S.app} - ${titre}`;
-  scrollTo(0, 0);
+  const ici = e === ETAPES[0] && viser ? $('#' + viser)?.previousElementSibling : null;
+  viser = null;
+  const sujet = nom.startsWith('plus/') ? $('#sujet-' + nom.slice(5)) : null;
+  if (ici) ici.scrollIntoView({ block: 'start' }); else if (sujet) sujet.scrollIntoView({ block: 'start' }); else scrollTo(0, 0);
   racine.focus({ preventScroll: true });
 }
 // the header leaves when reading down and comes back when going up

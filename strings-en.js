@@ -106,7 +106,7 @@ export const EN = {
     },
   },
   bas: {
-    pourquoiTxt: 'The QPP has no account in your name. Your contributions go into a common fund that also pays today’s pensions, disability and survivors. This figure shows what your contributions are worth with the fund’s returns; it does not say what you will receive.',
+    pourquoiTxt: 'This figure shows what your contributions are worth with the fund’s returns; it does not say what you will receive.',
     deuxieme: 'Your earnings for some years since 2024 equal the first ceiling. If you earned more, the statement may have capped them: a second additional contribution may be missing.',
     nonCompte: (a) => `${a} of contributions are not counted yet: the return for at least one year is not published. They are not treated as a zero return.`,
     ignorees: (n) => (n === 1 ? '1 year not used: unreadable amount or year outside the table.' : `${n} years not used: unreadable amount or year outside the table.`),
@@ -149,8 +149,8 @@ export const EN = {
     formeTxt: 'Each amount becomes MONTANT, each year AAAA, other numbers N, and words outside a short list become “mot”. Read it over before copying. Nothing is sent.',
   },
   recu: {
-    estime: 'Past years are estimated: we remove the indexation of each January 1 (Retraite Québec rates since 2019, seen in excerpts; before that, the rise in prices; a year with no known rate: none). For an exact figure, enter the C-4a amounts from your RL-2 slips.',
-    limites: 'An estimate, not a balance and not a claim. A forgotten contribution year makes the difference too low. A disability pension is insurance: deducting it from one’s own contributions does not say what it is worth. The pension continues for life, and the plan also protects in case of disability and death: that is not counted. The pension may include a share from the additional plan; here it is deducted from the base plan, so the difference is a little too low.',
+    estime: 'Past years are estimated: we remove the indexation of each January 1 (Retraite Québec rates since 2019, seen in excerpts; before that, the rise in prices; a year with no known rate: none). For an exact figure, enter the C-4a amounts from your tax slips.',
+    limites: 'An estimate, not a balance and not a claim. A forgotten contribution year makes what remains too low. A disability pension is insurance: deducting it from one’s own contributions does not say what it is worth. The pension continues for life, and the plan also protects in case of disability and death: that is not counted. The pension may include a share from the additional plan. Here the whole pension is deducted from the base plan’s contributions, so what remains is slightly underestimated.',
   },
   regimesTab: {
     intro: 'The annual returns we found, by plan. An empty cell means “not found”, never zero.',

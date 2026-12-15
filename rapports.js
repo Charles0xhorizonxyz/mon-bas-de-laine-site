@@ -28,8 +28,8 @@ export function nettoyer(x) {
   if (!x || typeof x !== 'object') return null;
   const dossiers = Object.fromEntries(REGIMES.map((k) => [k, nettoyerDossier(x.dossiers?.[k])]));
   if (!REGIMES.some((k) => dossiers[k].lignes.length)) return null;
-  const r = x.rente, bonne = r && /^(19[67]\d|19[89]\d|20\d\d)-(0[1-9]|1[0-2])$/.test(r.debut) && Number.isInteger(r.age) && r.age >= 60 && r.age <= 72 && montant(r.montant) && r.montant > 0 && r.montant < 5000;
-  const rente = x.recoit === 'oui' && bonne ? { debut: r.debut, age: r.age, montant: r.montant, estime: r.estime === true } : null;
+  const r = x.rente, bonne = r && /^(19[67]\d|19[89]\d|20\d\d)-(0[1-9]|1[0-2])$/.test(r.debut) && (r.age === null ? r.tableau === true : Number.isInteger(r.age) && r.age >= 60 && r.age <= 72) && montant(r.montant) && r.montant > 0 && r.montant < 5000;
+  const rente = x.recoit === 'oui' && bonne ? { debut: r.debut, age: r.age, montant: r.montant, estime: r.estime === true, ...(r.tableau === true ? { tableau: true } : {}) } : null;
   // yearly amounts from the slips; the key is there only when there are some, so that older reports stay identical
   const recues = x.recoit === 'non' ? [] : Object.entries(x.recues ?? {}).slice(0, 200).filter(([y, m]) => /^\d{4}$/.test(y) && an(+y) && montant(m) && m < MAX_RECUE);
   return { dossiers, recoit: rente ? 'oui' : x.recoit === 'non' ? 'non' : null, rente, ...(recues.length ? { recues: Object.fromEntries(recues) } : {}), partage: x.partage === true };

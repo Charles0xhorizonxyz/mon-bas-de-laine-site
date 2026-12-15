@@ -32,7 +32,7 @@ a,.lien{color:var(--laine);text-decoration:underline;overflow-wrap:anywhere}
 
 .intro{padding-top:1.4rem}.intro h2{margin:0 0 .4rem}.intro p{margin:0}
 .pas{list-style:none;margin:0;padding:1.2rem 0 .8rem}
-ol.pas{display:grid;grid-template-columns:repeat(4,1fr)}
+ol.pas{display:grid;grid-template-columns:repeat(3,1fr)}
 ol.pas li{margin:0;border-bottom:4px solid var(--ligne)}ol.pas li.fait{border-color:var(--bleu)}ol.pas li.ici{border-color:var(--laine)}
 ol.pas li>*{display:flex;align-items:center;gap:.4rem;min-height:44px;color:var(--doux);font-size:.9rem;text-decoration:none}
 ol.pas li>a{color:var(--brun)}ol.pas li.ici>*{font-weight:700}
@@ -63,12 +63,13 @@ tr[data-annee] button{background:none;border:0;padding:0;font:inherit;color:inhe
 .puce{width:12px;height:12px;border-radius:3px;display:inline-block;margin-right:.5rem}
 
 label:not(.btn):not(.lien):not(.an){display:block;font-weight:600;margin-bottom:.3rem}
-input[type=text],input[type=number],input[type=password],select{display:block;width:100%;min-height:48px;padding:.5rem .7rem;font:inherit;color:var(--brun);background:#fff;border:2px solid var(--ligne);border-radius:10px}
+input[type=text],input[type=number],input[type=password],input[type=search],select{display:block;width:100%;min-height:48px;padding:.5rem .7rem;font:inherit;color:var(--brun);background:#fff;border:2px solid var(--ligne);border-radius:10px}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;align-items:end}
 .annees{display:grid;grid-template-columns:repeat(3,1fr);gap:0 1.6rem;margin-bottom:1rem}
 .an{display:flex;align-items:center;gap:.6rem;font-size:.95rem;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--ligne)}
 .an input[type=text]{flex:1;min-width:0;min-height:44px;text-align:right;border:0;border-radius:0;background:transparent;padding:.3rem 0;font-variant-numeric:tabular-nums}
 .an input[type=text]:focus{background:#fff}
+.plus-an{min-height:44px;background:none;border:0;padding:.3rem 0;color:var(--laine);font:600 1rem/1.4 "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}.plus-an span{font-size:1.3rem;margin-right:.3rem}
 .doutes .an{border-bottom:2px solid var(--laine)}.doutes p{margin:.3rem 0 1rem}
 .cache{position:absolute;width:1px;height:1px;opacity:0}
 label:has(+.cache:focus-visible){outline:3px solid var(--bleu);outline-offset:2px}
@@ -93,3 +94,10 @@ blockquote{margin:0 0 1.4rem;padding-left:1rem;border-left:3px solid var(--bleu)
 pre.lettre{font:1rem/1.6 Georgia,serif}
 @media print{header,footer,.pas,.actions,.intro{display:none!important}body{background:#fff}.feuille{padding:0}.defile{max-height:none;overflow:visible}
 body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;position:absolute;left:0;top:0;width:100%}}
+/* on a phone, each step takes the width of its word: none is cut in two */
+@media(max-width:560px){ol.pas{grid-template-columns:repeat(3,1fr)}ol.pas li>*{white-space:nowrap}}
+
+.aide{width:1.7rem;height:1.7rem;margin-left:.5rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 .95rem/1 "Segoe UI",system-ui,sans-serif;vertical-align:middle;cursor:pointer}
+#corps h2{scroll-margin-top:1rem}
+.serre{min-width:52rem}.serre .cumul{font-weight:700}.defile::-webkit-scrollbar{width:6px;height:0}.defile::-webkit-scrollbar-thumb{background:var(--ligne);border-radius:3px}.defile::-webkit-scrollbar-track{background:transparent}
+.sujet{scroll-margin-top:1rem}

@@ -237,6 +237,12 @@ export async function lireTextePdf(octets) {
     const items = []; let t = '';
     for (const c of liste(d.get('Contents')).length && Array.isArray(val(d.get('Contents'))) ? val(d.get('Contents')) : [d.get('Contents')]) t += `${await contenu(c)}\n`;
     await dessiner(t, res, [1, 0, 0, 1, 0, 0], items, 0);
+    for (const a of liste(d.get('Annots'))) { // what was typed in the fields of a form is drawn apart from the page
+      const x = dict(a), n = dict(x.get('AP')).get('N'), etat = objets.get(n?.r)?.flux ? n : dict(n).get(val(x.get('AS'))?.n);
+      if (val(x.get('Subtype'))?.n !== 'Widget' || (val(x.get('F')) ?? 0) & 2 || etat?.r === undefined) continue;
+      const f = dict(etat), [x1, y1, x2, y2] = liste(x.get('Rect')).map(val), b = liste(f.get('BBox')).map(val);
+      await dessiner(await contenu(etat), f.get('Resources') ?? res, [1, 0, 0, 1, Math.min(x1, x2) - (b[0] ?? 0), Math.min(y1, y2) - (b[1] ?? 0)], items, 1);
+    }
     items.sort((a, b) => b.y - a.y || a.x - b.x);
     const rangs = [];
     for (const it of items) { const r = rangs.at(-1); lettres += it.t.length; trous += it.t.split('�').length - 1; if (r && Math.abs(r.y - it.y) < 0.4 * Math.min(r.h, it.h)) r.items.push(it); else rangs.push({ y: it.y, h: it.h, items: [it] }); }
