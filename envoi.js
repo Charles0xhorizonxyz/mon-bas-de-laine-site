@@ -2,9 +2,9 @@
 import { validerPartage } from './anonyme.js';
 
 /** The relay's address. Empty: nothing can be sent. When it is set, the security rule in index.html must name it too (tests/envoi.test.mjs). */
-export const RELAIS = '';
-/** 'ouvert': shares are sent. 'essai': on this computer's preview, everything but the sending. 'bientot': step 4 says so and shows no form. */
-export const etatEnvoi = (hote, relais = RELAIS) => (relais ? 'ouvert' : /^(127\.0\.0\.1|localhost)$/.test(hote) ? 'essai' : 'bientot');
+export const RELAIS = 'https://mbl-relais.0xhorizon-tools.workers.dev';
+/** 'essai': on this computer's preview, everything but the sending (the relay answers only the site). 'ouvert': shares are sent. 'bientot': no relay, step 3 says so and shows no form. */
+export const etatEnvoi = (hote, relais = RELAIS) => (/^(127\.0\.0\.1|localhost)$/.test(hote) ? 'essai' : relais ? 'ouvert' : 'bientot');
 /** True once the relay has written the line. No cookie, no address of the page: only the fields shown. */
 export async function envoyer(partage, relais = RELAIS) {
   const s = validerPartage(partage);
