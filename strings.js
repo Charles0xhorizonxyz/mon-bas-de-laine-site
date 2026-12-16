@@ -217,6 +217,6 @@ export const FR = {
     },
     dq: 'Taux et plafonds 1966 à 2023 : Retraite Québec, Données Québec, licence CC BY 4.0. 2024 : vu en extrait de recherche. 2025 et 2026 : Agence du revenu du Canada, T4127.',
     ipc: 'Prix : Statistique Canada, tableau 18-10-0005-01.',
-    statut: { lu: 'lu à la source', recoupe: 'recoupé', concordant: 'concordant avec la moyenne', reprise: 'lu dans une reprise', extrait: 'vu en extrait', nontrouve: 'non trouvé' },
+    statut: { provisoire: 'provisoire, en attendant le chiffre de Retraite Québec', lu: 'lu à la source', recoupe: 'recoupé', concordant: 'concordant avec la moyenne', reprise: 'lu dans une reprise', extrait: 'vu en extrait', nontrouve: 'non trouvé' },
   },
 };

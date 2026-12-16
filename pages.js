@@ -33,10 +33,10 @@ export const SUJETS = {
     return `<p>${S.plus.documentsTxt}</p><ul>${S.plus.documents.map(([n, u]) => `<li>${externe(u, n)}</li>`).join('')}</ul><p class="doux">${S.comprendre.dq} ${S.comprendre.ipc}</p>`;
   },
   rendements() {
-    const r = S.regimesTab, R = DONNEES.returns, k = Object.keys(r.cols), v = (s, y) => pct(R[s].find((x) => x.year === y)?.pct ?? null);
+    const r = S.regimesTab, R = DONNEES.returns, k = Object.keys(r.cols), v = (s, y) => { const x = R[s].find((z) => z.year === y), txt = pct(x?.pct ?? null) + (x && x.status !== 'lu' ? '*' : ''), u = x && R.sources[x.source]?.url; return u ? externe(u, txt) : txt; }; // each figure: its official source
     const sources = [...new Set(k.flatMap((s) => R[s].map((x) => x.source)).filter(Boolean))];
-    return `<p>${r.intro}</p><div class="defile" tabindex="0" role="region" aria-label="${S.plus.s.rendements}">${tab([t('Année', 'Year'), ...k.map((s) => r.cols[s])], Array.from({ length: FIN - 1965 }, (_, i) => FIN - i).map((y) => [y, ...k.map((s) => v(s, y))]), 'rendements', 'serre')}</div>
-      <p class="doux">${r.ccqNote}</p><p>${r.sansCaisse}</p><p>${r.manque}</p><p class="doux">${S.bas.frais}</p>
+    return `<p>${r.intro}</p><p class="doux">${t('Chaque rendement mène à sa source officielle.', 'Each return leads to its official source.')}</p><div class="defile" tabindex="0" role="region" aria-label="${S.plus.s.rendements}">${tab([t('Année', 'Year'), ...k.map((s) => r.cols[s])], Array.from({ length: FIN - 1965 }, (_, i) => FIN - i).map((y) => [y, ...k.map((s) => v(s, y))]), 'rendements', 'serre')}</div>
+      <p class="doux">${t('* Pas encore lu dans une publication finale : provisoire, concordant avec une moyenne ou vu en extrait (voir les sources plus bas).', '* Not yet read in a final publication: provisional, consistent with an average or seen in an excerpt (see the sources below).')}</p><p class="doux">${r.ccqNote}</p><p>${r.sansCaisse}</p><p>${r.manque}</p><p class="doux">${S.bas.frais}</p>
       <h2>${r.sources}</h2><ul>${sources.map((s) => { const st = [...new Set(k.flatMap((c) => R[c].filter((x) => x.source === s).map((x) => S.comprendre.statut[x.status])))].join(', '); return `<li>${externe(R.sources[s].url, esc(R.sources[s].name))} (${st})</li>`; }).join('')}</ul>`;
   },
   methode() {

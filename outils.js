@@ -46,5 +46,7 @@ export const tel = (x) => x.replace(/(?:1 )?\d{3} \d{3}-\d{4}/g, (n) => `<a clas
 export const bouton = (id, f) => { $(`#${id}`).onclick = f; };
 
 // The returns that count: never one seen only in an excerpt. RRPE after 2020 was seen in excerpts only, so its value stops there (DECISIONS 009 and 018)
-const sur = (s) => s.filter((r) => ['lu', 'recoupe', 'concordant', 'reprise'].includes(r.status));
+const sur = (s) => s.filter((r) => ['lu', 'recoupe', 'concordant', 'reprise', 'provisoire'].includes(r.status));
+/** A return counted but not read in a final official publication: marked with * wherever it shows (founder, 2026-12-16). */
+export const provisoire = (r) => !!r && r.status !== 'lu';
 export const RET = { base: sur(DONNEES.returns.base), supp: sur(DONNEES.returns.supp), rregop: sur(DONNEES.returns.rregop), rrpe: sur(DONNEES.returns.rrpe) };

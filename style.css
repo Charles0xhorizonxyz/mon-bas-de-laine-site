@@ -101,3 +101,5 @@ body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;p
 #corps h2{scroll-margin-top:1rem}
 .serre{min-width:60rem}.serre .cumul{font-weight:700}.defile::-webkit-scrollbar{width:6px;height:0}.defile::-webkit-scrollbar-thumb{background:var(--ligne);border-radius:3px}.defile::-webkit-scrollbar-track{background:transparent}
 .sujet{scroll-margin-top:1rem}
+.essai-site{margin:1rem 0;padding:.6rem .9rem;border-left:4px solid var(--laine);background:var(--carte);font-size:.92rem}@media print{.essai-site{display:none}}
+.fleches{float:right;display:flex;gap:.4rem}.fleche{width:2rem;height:2rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 1.1rem/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}

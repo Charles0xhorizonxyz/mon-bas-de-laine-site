@@ -206,6 +206,6 @@ export const EN = {
     },
     dq: 'Rates and ceilings 1966 to 2023: Retraite Québec, Données Québec, licence CC BY 4.0. 2024: seen in a search excerpt. 2025 and 2026: Canada Revenue Agency, T4127.',
     ipc: 'Prices: Statistics Canada, table 18-10-0005-01.',
-    statut: { lu: 'read at the source', recoupe: 'cross-checked', concordant: 'consistent with the average', reprise: 'read in a reproduction', extrait: 'seen in an excerpt', nontrouve: 'not found' },
+    statut: { provisoire: 'provisional, until Retraite Québec’s own figure', lu: 'read at the source', recoupe: 'cross-checked', concordant: 'consistent with the average', reprise: 'read in a reproduction', extrait: 'seen in an excerpt', nontrouve: 'not found' },
   },
 };
