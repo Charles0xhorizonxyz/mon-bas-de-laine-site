@@ -615,6 +615,7 @@ function pageResultat() {
   corps.innerHTML = `${nomDuRapport(' id="nom-rapport"')}${liste.map((q) => `<section data-regime="${q.k}"><h2>${nomRegime(q.k)}${aide(nomRegime(q.k), q.notes)}</h2><p>${q.phrase}</p>${q.vide ? '' : `<p class="valeur"${q.k === 'rrq' ? ' id="valeur"' : ''}>${q.valeur}</p>${q.depasse ? `<p>${depasse()}</p>` : ''}${q.montee ? `<p id="montee">${q.montee}</p>` : ''}${tab(null, q.lignes.map((l) => ({ ...l, c: [(l.puce ? PUCE(l.puce) : '') + l.c[0], l.c[1]] })), `compte-${q.k}`)}`}${q.vide ? '' : annees2(q.k, q.x, q.x.net)}</section>`).join('')}${liste.length > 1 ? `<p class="doux" id="pas-total">${pasTotal()}</p>` : ''}
     ${actions(B('garder', t('Sauvegarder ce rapport', 'Save this report')), A('#3', t('Partager mon résultat', 'Share my result'), 'sec'), A('#detail', t('Voir le détail du calcul', 'See the calculation in detail'), 'lien'))}`;
   bouton('garder', enregistrer);
+  $$('[data-csv]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); const q = liste.find((y) => y.k === a.dataset.csv); donner(new Blob(['\ufeff' + csvDe(q.k, q.x, q.x.net)], { type: 'text/csv;charset=utf-8' }), `mon-bas-de-laine-${q.k}-${aujourdhui()}.csv`); }; });
   brancherAnnees(liste.filter((q) => !q.vide).map((q) => [q.k, q.x]));
 }
 /** Two ways to keep the report: the PDF, or this browser. */
@@ -679,9 +680,9 @@ function compteAnnuel(k, x, net) {
 function rangs(k, x, net) {
   const c = k === 'rrq', n = entier, L2 = compteAnnuel(k, x, net), zero = pct(0, 0);
   const taux = (an) => pct(DONNEES.rates.find((l) => l.year === an)?.baseEmployee ?? null, 1, 3); // each one's rate, base plan
-  const tete = [t('Année', 'Year'), ...(c ? [t('Revenu admissible', 'Pensionable earnings'), t('Taux de cotisation', 'Contribution rate')] : []), net ? t('Votre cotisation ou rente reçue (−)', 'Your contribution or pension received (−)') : t('Votre cotisation', 'Your contribution'), t('Valeur actuelle', 'Present value'), ...(c ? [t('Cotisation employeur', 'Employer contribution')] : []), t('Rendement du fonds', 'Return of the fund'), t('Gain ou perte', 'Gain or loss'), t('Rendement par année', 'Return per year'), t('Valeur cumulée', 'Running value')];
+  const tete = [t('Année', 'Year'), ...(c ? [t('Revenu admissible', 'Pensionable earnings'), t('Taux de cotisation', 'Contribution rate')] : []), net ? t('Votre cotisation ou rente reçue (−)', 'Your contribution or pension received (−)') : t('Votre cotisation', 'Your contribution'), ...(c ? [t('Part de l’employeur (ou 2e part, travailleur autonome)', 'Employer’s share (or 2nd share, self-employed)'), net ? t('Total versé ou rente reçue (−)', 'Total paid in or pension received (−)') : t('Total versé', 'Total paid in')] : []), t('Valeur actuelle', 'Present value'), t('Rendement du fonds', 'Return of the fund'), t('Gain ou perte', 'Gain or loss'), t('Rendement par année', 'Return per year'), t('Valeur cumulée', 'Running value')];
   const moi = (l) => (c ? l.verse / 2 : l.verse) - l.recu; // nothing that year: 0, never a blank
-  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), l.revenu ? taux(l.an) : zero] : []), n(moi(l)), l.compte ? n(l.actuelle) : '', ...(c ? [n(l.verse / 2)] : []), ...(l.compte ? [pct(l.fonds), n(l.gain), pct(l.realise) || zero, n(l.cumul)] : ['', '', '', S.bas.nonValide])] }));
+  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), l.revenu ? taux(l.an) : zero] : []), n(moi(l)), ...(c ? [n(l.verse / 2), n(l.verse - l.recu)] : []), l.compte ? n(l.actuelle) : '', ...(l.compte ? [pct(l.fonds), n(l.gain), pct(l.realise) || zero, n(l.cumul)] : ['', '', '', S.bas.nonValide])] }));
   const notes = [
     t(`Montants en dollars.${net ? ' Un montant négatif est une rente reçue.' : ''}${c ? ' Le taux de cotisation est celui du régime de base, pour vous comme pour l’employeur, sur le revenu au-dessus de l’exemption (3\u00a0500\u00a0$ depuis 1996).' : ''}`,
       `Amounts in dollars.${net ? ' A negative amount is a pension received.' : ''}${c ? ' The contribution rate is that of the base plan, for you as for the employer, on earnings above the exemption ($3,500 since 1996).' : ''}`),
@@ -696,7 +697,20 @@ function annees2(k, x, net) {
   const { tete, lignes, notes } = rangs(k, x, net), ic = tete.findIndex((h) => /cumulée|Running value/.test(h)), td = (l) => l.map((v, i) => `<td${i === ic ? ' class="cumul"' : ''}>${v}</td>`).join(''), titre = t('Année par année', 'Year by year');
   const lire = `${x.net ? t('<b>Le graphique</b> montre ce qui reste à la fin de chaque année. En bleu : les rendements, moins les rentes reçues.', '<b>The graph</b> shows what remains at the end of each year. In blue: the returns, less the pensions received.') : t('<b>Le graphique</b> montre la valeur cumulée à la fin de chaque année.', '<b>The graph</b> shows the running value at the end of each year.')} ${t('Touchez une année du tableau pour la voir sur le graphique.', 'Touch a year in the table to see it on the graph.')}`;
   return `<h2>${titre}${aide(titre, [lire, ...notes])}</h2><div data-graphe="${k}"><p class="dit" aria-live="polite"></p><div class="dessin"></div></div>
-    <div class="defile" tabindex="0" role="region" aria-label="${nomRegime(k)}, ${titre}"><table class="serre" data-table="${k}"><thead><tr>${tete.map((h, i) => `<th${i === ic ? ' class="cumul"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${lignes.map((l) => `<tr${l.compte ? ` data-annee="${l.an}"` : ''}>${td(l.compte ? [`<button aria-pressed="false">${l.an}</button>`, ...l.c.slice(1)] : l.c)}</tr>`).join('')}</tbody></table></div>`;
+    <div class="defile" tabindex="0" role="region" aria-label="${nomRegime(k)}, ${titre}"><table class="serre" data-table="${k}"><thead><tr>${tete.map((h, i) => `<th${i === ic ? ' class="cumul"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${lignes.map((l) => `<tr${l.compte ? ` data-annee="${l.an}"` : ''}>${td(l.compte ? [`<button aria-pressed="false">${l.an}</button>`, ...l.c.slice(1)] : l.c)}</tr>`).join('')}</tbody></table></div><p class="doux"><a href="#2" data-csv="${k}">${t('Télécharger ce tableau (CSV)', 'Download this table (CSV)')}</a></p>`;
+}
+/**
+ * The year-by-year table as a CSV file: the same columns in the same order, one line per year, plain numbers (no $ nor spaces) so a spreadsheet can
+ * calculate, dollars to the cent. The separators follow the computer's number format, which the spreadsheet shares: a decimal comma and ";" (French settings), or a
+ * decimal point and "," (English settings). Percentages in percent.
+ */
+function csvDe(k, x, net) {
+  const { tete } = rangs(k, x, net), L2 = compteAnnuel(k, x, net), c = k === 'rrq', fr = new Intl.NumberFormat(navigator.languages?.[0] || navigator.language).format(1.5).includes(','), sep = fr ? ';' : ',';
+  const nb = (v, d = 2) => (v === null || v === undefined ? '' : (Math.round(v * 10 ** d) / 10 ** d || 0).toFixed(d).replace('.', fr ? ',' : '.'));
+  const taux = (an) => DONNEES.rates.find((l) => l.year === an)?.baseEmployee ?? null, moi = (l) => (c ? l.verse / 2 : l.verse) - l.recu;
+  const lignes = L2.map((l) => [l.an, ...(c ? [nb(l.revenu ?? 0), nb(l.revenu ? taux(l.an) : 0, 2)] : []), nb(moi(l)), ...(c ? [nb(l.verse / 2), nb(l.verse - l.recu)] : []), l.compte ? nb(l.actuelle) : '', ...(l.compte ? [nb(l.fonds, 2), nb(l.gain), nb(l.realise, 2), nb(l.cumul)] : ['', '', '', ''])]);
+  const champ = (v) => { const s = String(v); return s.includes(sep) || /["\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return [tete, ...lignes].map((r) => r.map(champ).join(sep)).join('\r\n');
 }
 function brancherAnnees(plans) {
   for (const [k, x] of plans) {
