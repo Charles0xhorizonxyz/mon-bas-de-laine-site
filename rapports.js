@@ -32,7 +32,8 @@ export function nettoyer(x) {
   const rente = x.recoit === 'oui' && bonne ? { debut: r.debut, age: r.age, montant: r.montant, estime: r.estime === true, ...(r.tableau === true ? { tableau: true } : {}) } : null;
   // yearly amounts from the slips; the key is there only when there are some, so that older reports stay identical
   const recues = x.recoit === 'non' ? [] : Object.entries(x.recues ?? {}).slice(0, 200).filter(([y, m]) => /^\d{4}$/.test(y) && an(+y) && montant(m) && m < MAX_RECUE);
-  return { dossiers, recoit: rente ? 'oui' : x.recoit === 'non' ? 'non' : null, rente, ...(recues.length ? { recues: Object.fromEntries(recues) } : {}), partage: x.partage === true };
+  const code = x.code && /^[0-9a-f]{64}$/.test(x.code.cle) && ['client', 'rapport'].includes(x.code.source) ? { cle: x.code.cle, source: x.code.source } : null; // the anonymous code (065); the key is there only when there is one, so that older reports stay identical
+  return { dossiers, recoit: rente ? 'oui' : x.recoit === 'non' ? 'non' : null, rente, ...(recues.length ? { recues: Object.fromEntries(recues) } : {}), partage: x.partage === true, ...(code ? { code } : {}), ...([1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000].includes(x.naissance) ? { naissance: x.naissance } : {}) };
 }
 /** Every report of a list that can be read: [{ nom, date, donnees }]. */
 export function nettoyerListe(l) {

@@ -92,14 +92,17 @@ footer{color:var(--doux);font-size:.85rem;padding-bottom:1.5rem}footer p{margin:
 .menu{list-style:none;padding:0}.menu a{display:flex;align-items:center;min-height:44px}
 blockquote{margin:0 0 1.4rem;padding-left:1rem;border-left:3px solid var(--bleu)}blockquote a{font-size:.9rem}
 pre.lettre{font:1rem/1.6 Georgia,serif}
-@media print{header,footer,.pas,.actions,.intro{display:none!important}body{background:#fff}.feuille{padding:0}.defile{max-height:none;overflow:visible}
+@media print{header,footer,.pas,.actions,.appel-base,.intro{display:none!important}body{background:#fff}.feuille{padding:0}.defile{max-height:none;overflow:visible}
 body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;position:absolute;left:0;top:0;width:100%}}
 /* on a phone, each step takes the width of its word: none is cut in two */
 @media(max-width:560px){ol.pas{grid-template-columns:repeat(3,1fr)}ol.pas li>*{white-space:nowrap}}
 
 .aide{width:1.7rem;height:1.7rem;margin-left:.5rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 .95rem/1 "Segoe UI",system-ui,sans-serif;vertical-align:middle;cursor:pointer}
 #corps h2{scroll-margin-top:1rem}
-.serre{min-width:60rem}.serre .cumul{font-weight:700}.defile::-webkit-scrollbar{width:6px;height:0}.defile::-webkit-scrollbar-thumb{background:var(--ligne);border-radius:3px}.defile::-webkit-scrollbar-track{background:transparent}
+.serre{min-width:60rem}
+.serre th:not(:first-child){min-width:4.5rem}.serre .cumul{font-weight:700}.defile::-webkit-scrollbar{width:6px;height:0}.defile::-webkit-scrollbar-thumb{background:var(--ligne);border-radius:3px}.defile::-webkit-scrollbar-track{background:transparent}
 .sujet{scroll-margin-top:1rem}
 .essai-site{margin:1rem 0;padding:.6rem .9rem;border-left:4px solid var(--laine);background:var(--carte);font-size:.92rem}@media print{.essai-site{display:none}}
-.fleches{float:right;display:flex;gap:.4rem}.fleche{width:2rem;height:2rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 1.1rem/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.cadre{position:relative}.fleches{display:contents}.cadre .fleche{display:flex;align-items:center;justify-content:center;position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:2.6rem;height:2.6rem;background:var(--laine);color:#fff;font-size:1.5rem;box-shadow:0 2px 8px rgba(51,35,30,.35)}.cadre .fleche[data-fleche="-1"]{left:3.6rem}.cadre .fleche[data-fleche="1"]{right:.3rem}.fleche{width:2rem;height:2rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 1.1rem/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.appel-base{margin:1rem 0 0;text-align:center}.appel-base .btn{display:block;width:100%;box-sizing:border-box}
+.lire-graphe{margin:0 0 .4rem}.legende-graphe{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem;margin:0 0 .6rem;font-size:.9rem}.legende-graphe span{display:inline-flex;align-items:center}

@@ -27,6 +27,7 @@ export const EN = {
     s: { loi: 'What the law says', proche: 'For a relative', deces: 'For a person who has died', documents: 'Official documents and data', rendements: 'The plans’ returns', methode: 'How we calculate', comprendre: 'Understand' },
     documentsTxt: 'The official pages and files we consulted, and one university study. Each link opens in a new tab; the official site is the authority.',
     documents: [
+      ['The shared results: the file partages.csv, on GitHub', 'https://github.com/Charles0xhorizonxyz/mon-bas-de-laine-donnees'],
       ['Retraite Québec: the Statement of Participation (relevé de participation) in the Québec Pension Plan (QPP)', 'https://www.retraitequebec.gouv.qc.ca/fr/services-ligne-et-outils/consultation-releves-participation'],
       ['Québec.ca: statements for public sector pension plans', 'https://www.quebec.ca/gouvernement/travailler-gouvernement/remuneration-avantages-sociaux/retraite-rachat-service/regimes-retraite/releves-participation'],
       [

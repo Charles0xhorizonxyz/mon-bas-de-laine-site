@@ -42,15 +42,24 @@ export function validerPartage(o) {
 }
 
 export const ENTETE_PARTAGE = CHAMPS_PARTAGE.join(',');
+/** The public file: two opaque codes made by the relay (DECISIONS 065), then the share. id: one person or one report; empreinte: one statement. */
+export const ENTETE_CSV = `id,empreinte,${ENTETE_PARTAGE}`;
+export const CODE = /^[0-9a-f]{32}$/;
 /** One CSV line; an empty cell for a question not answered. */
 export const lignePartage = (s) => CHAMPS_PARTAGE.map((k) => (s[k] === null ? '' : String(s[k]))).join(',');
-/** Read the CSV back, keeping only valid lines. */
-export function lirePartages(csv) {
-  const [tete, ...lignes] = csv.trim().split(/\r?\n/), mots = ['regime', 'situation', 'travail', 'source'];
-  if (tete !== ENTETE_PARTAGE) return [];
+const lirePartage = (c) => { const mots = ['regime', 'situation', 'travail', 'source']; return validerPartage(Object.fromEntries(CHAMPS_PARTAGE.map((k, i) => [k, c[i] === '' ? null : mots.includes(k) ? c[i] : Number(c[i])]))); };
+/** The lines of the public file, each with its codes; only valid ones. The file of before (without codes) is read too. */
+export function lireLignes(csv) {
+  const [tete, ...lignes] = csv.trim().split(/\r?\n/), avec = tete === ENTETE_CSV;
+  if (!avec && tete !== ENTETE_PARTAGE) return [];
   return lignes.map((l) => {
-    const c = l.split(',');
-    if (c.length !== CHAMPS_PARTAGE.length) return null;
-    return validerPartage(Object.fromEntries(CHAMPS_PARTAGE.map((k, i) => [k, c[i] === '' ? null : mots.includes(k) ? c[i] : Number(c[i])])));
+    const c = l.split(','), n = CHAMPS_PARTAGE.length + (avec ? 2 : 0);
+    if (c.length !== n || (avec && (!CODE.test(c[0]) || !CODE.test(c[1])))) return null;
+    const partage = lirePartage(avec ? c.slice(2) : c);
+    return partage && { id: avec ? c[0] : null, empreinte: avec ? c[1] : null, partage };
   }).filter(Boolean);
 }
+/** Read the CSV back: the shares only, keeping only valid lines. */
+export const lirePartages = (csv) => lireLignes(csv).map((x) => x.partage);
+/** The public file written back from its lines. */
+export const ecrireLignes = (l) => `${ENTETE_CSV}\n${l.filter((x) => x.id).map((x) => `${x.id},${x.empreinte},${lignePartage(x.partage)}\n`).join('')}`;

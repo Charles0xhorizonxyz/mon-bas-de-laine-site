@@ -35,6 +35,7 @@ export const FR = {
     },
     documentsTxt: 'Les pages et les fichiers officiels que nous avons consultés, et une étude universitaire. Chaque lien s’ouvre dans un nouvel onglet ; le site officiel fait foi.',
     documents: [
+      ['Les résultats partagés : le fichier partages.csv, sur GitHub', 'https://github.com/Charles0xhorizonxyz/mon-bas-de-laine-donnees'],
       ['Retraite Québec : le relevé de participation au RRQ', 'https://www.retraitequebec.gouv.qc.ca/fr/services-ligne-et-outils/consultation-releves-participation'],
       [
         'Québec.ca : les relevés des régimes de retraite du secteur public',

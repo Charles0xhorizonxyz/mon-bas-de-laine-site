@@ -53,11 +53,20 @@ function logo(x, y, haut) {
 }
 /**
  * blocs, in order: { titre }, { texte, doux?, lien? }, { valeur }, { table: { tete?, lignes: [{ c: [text], fort? }], larges?, petit? } },
- * { graphe: { barres: [{ an, rouge, bleu }], argent } }, { page: true }. → Uint8Array
+ * { graphe: { barres: [{ an, rouge, bleu }], argent } }, { legende: [['rouge' or 'bleu', text]] }, { page: true }. → Uint8Array
  */
 export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) {
-  // the site's address, wherever a line names it, opens the site when clicked
-  const site = (l, x, y0, taille) => { const i = l.indexOf('monbasdelaine.org'); if (i >= 0) p.liens.push([x + largeur(l.slice(0, i), taille), y0 - 2, x + largeur(l.slice(0, i + 17), taille), y0 + taille, 'https://monbasdelaine.org/']); };
+  // a link looks like one, red and underlined; the site's address, wherever a line names it, is one
+  const souligne = (x, y0, w) => R(x, y0 - 1.6, w, 0.5, ROUGE);
+  const ligne = (l, x, y0, taille, couleur) => {
+    const i = l.indexOf('monbasdelaine.org');
+    if (i < 0) { T(l, x, y0, taille, { couleur }); return; }
+    const a = l.slice(0, i), s = l.slice(i, i + 17), x1 = x + largeur(a, taille), w = largeur(s, taille);
+    if (a) T(a, x, y0, taille, { couleur });
+    T(s, x1, y0, taille, { couleur: ROUGE }); souligne(x1, y0, w);
+    if (l.slice(i + 17)) T(l.slice(i + 17), x1 + w, y0, taille, { couleur });
+    p.liens.push([x1, y0 - 2, x1 + w, y0 + taille, 'https://monbasdelaine.org/']);
+  };
   const pages = [];
   let p, y;
   const T = (t, x, yy, taille, { gras, serif, couleur = BRUN } = {}) => { p.s.push(`BT /${serif ? 'F3' : gras ? 'F2' : 'F1'} ${taille} Tf ${couleur} rg 1 0 0 1 ${x.toFixed(2)} ${yy.toFixed(2)} Tm ${chaine(t)} Tj ET`); };
@@ -68,7 +77,7 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
   p.s.push(logo(M, H - 22, 48));
   T('Mon bas de laine', M + 44, H - 45, 20, { serif: true });
   T(titre, M + 44, H - 62, 12, { gras: true }); y = H - 88;
-  for (const l of couper(sousTitre, 9, false, L - 2 * M)) { T(l, M, y, 9, { couleur: DOUX }); site(l, M, y, 9); y -= 12; }
+  for (const l of couper(sousTitre, 9, false, L - 2 * M)) { ligne(l, M, y, 9, DOUX); y -= 12; }
   y -= 8;
   for (const b of blocs) {
     if (b.page) { page(); continue; }
@@ -77,8 +86,8 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
     if (b.texte) {
       const taille = b.doux ? 8 : 9.5, pas = taille * 1.4, couleur = b.lien ? ROUGE : b.doux ? DOUX : BRUN;
       for (const l of couper(b.texte, taille, false, L - 2 * M)) {
-        place(pas); T(l, M, y, taille, { couleur });
-        if (b.lien) p.liens.push([M, y - 2, M + largeur(l, taille), y + taille, b.lien]);
+        place(pas);
+        if (b.lien) { T(l, M, y, taille, { couleur }); souligne(M, y, largeur(l, taille)); p.liens.push([M, y - 2, M + largeur(l, taille), y + taille, b.lien]); } else ligne(l, M, y, taille, couleur);
         y -= pas;
       }
       y -= 4;
@@ -100,6 +109,11 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
       }
       y -= 4;
     }
+    if (b.legende) { // a colour square beside the words of each colour
+      place(16); let x = M;
+      for (const [c, txt] of b.legende) { R(x, y - 0.5, 8, 8, c === 'bleu' ? BLEU : ROUGE); T(txt, x + 12, y, 8.5, { couleur: BRUN }); x += 12 + largeur(txt, 8.5) + 18; }
+      y -= 16;
+    }
     if (b.graphe) {
       const { barres, argent } = b.graphe, h = 150, g = 58, max = Math.max(1, ...barres.map((x) => x.rouge + x.bleu)), pas = [50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5].find((s) => max / s <= 5) ?? 5e5, haut = Math.ceil(max / pas) * pas;
       place(h + 30); const bas = y - h, lw = (L - 2 * M - g) / barres.length, bw = Math.min(16, lw * 0.7), saut = Math.ceil(barres.length / 10);
@@ -112,7 +126,7 @@ export function pdfRapport({ titre, sousTitre, pied, blocs, langue = 'fr-CA' }) 
       y = bas - 26;
     }
   }
-  pages.forEach((q, i) => { p = q; T(pied, M, 30, 7.5, { couleur: DOUX }); site(pied, M, 30, 7.5); const n = `${i + 1} / ${pages.length}`; T(n, L - M - largeur(n, 7.5), 30, 7.5, { couleur: DOUX }); });
+  pages.forEach((q, i) => { p = q; ligne(pied, M, 30, 7.5, DOUX); const n = `${i + 1} / ${pages.length}`; T(n, L - M - largeur(n, 7.5), 30, 7.5, { couleur: DOUX }); });
   // the file: objects, then where each one starts
   const o = [`<< /Type /Catalog /Pages 2 0 R /Lang (${langue}) /ViewerPreferences << /DisplayDocTitle true >> >>`, '', ...['Helvetica', 'Helvetica-Bold', 'Times-Bold'].map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`), `<< /Title ${chaine(`Mon bas de laine - ${titre}`)} >>`], ids = [];
   for (const q of pages) {
