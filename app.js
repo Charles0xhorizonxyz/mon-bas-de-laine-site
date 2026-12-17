@@ -15,6 +15,9 @@ import { renteCommencee } from './rente.js';
 import { MAX_RECUE, nettoyer, nettoyerListe, nomPropre, memeNom, ranger, fusionner, enFichier, duFichier, rendementMoyen } from './rapports.js';
 import { rapportsAnciens, sansPersonne } from './anciens.js';
 import { pdfRapport } from './pdf-rapport.js';
+import { resumer, SEUIL, nomFichierBase } from './base.js';
+import { lirePartages } from './anonyme.js';
+import { lireBase, baseInventee } from './envoi.js';
 import { extraire, chiffrer, dechiffrer, estChiffre } from './sauvegarde.js';
 import { provisoire, langue, choisirLangue, S, t, FIN, DERNIERE, RET, REGIMES, nomRegime, $, $$, esc, argent, entier, pct, entre, periode, moisAnnee, jour, mois, ICI, aujourdhui, externe, actions, A, B, L, tab, tel, bouton } from './outils.js';
 import { plus, SUJETS, imprimer, apropos, recu, analyse } from './pages.js';
@@ -716,7 +719,7 @@ function rangs(k, x, net) {
   const tx = (an) => { const l = DONNEES.rates.find((z) => z.year === an); return l ? l.baseEmployee + (x.supp ? l.suppEmployee ?? 0 : 0) : null; }, taux = (an) => pct(tx(an), 1, 3); // each one's rate: base plan, plus the first additional rate when the additional plan is counted
   const tete = [t('Année', 'Year'), ...(c ? [t('Revenu admissible', 'Pensionable earnings'), t('Taux de cotisation', 'Contribution rate')] : []), net ? t('Votre cotisation ou rente reçue (−)', 'Your contribution or pension received (−)') : t('Votre cotisation', 'Your contribution'), ...(c ? [t('Part de l’employeur (ou 2e part, travailleur autonome)', 'Employer’s share (or 2nd share, self-employed)'), net ? t('Total versé ou rente reçue (−)', 'Total paid in or pension received (−)') : t('Total versé', 'Total paid in'), ...(x.supp ? [t('dont régime supplémentaire', 'of which additional plan')] : [])] : []), t('Valeur actuelle', 'Present value'), t('Rendement du fonds', 'Return of the fund'), t('Rendement annualisé cumulé', 'Cumulative annualized return'), t('Gain ou perte', 'Gain or loss'), t('Valeur cumulée', 'Running value')];
   const vs = (l) => l.verseS ?? 0, moi = (l) => (c ? (l.verse + vs(l)) / 2 : l.verse) - l.recu; // nothing that year: 0, never a blank
-  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), l.revenu ? taux(l.an) : zero] : []), n(moi(l)), ...(c ? [n((l.verse + vs(l)) / 2), n(l.verse + vs(l) - l.recu), ...(x.supp ? [n(vs(l))] : [])] : []), l.compte ? n(l.actuelle) : '', ...(l.compte ? [pct(l.fonds) + (l.prov ? '*' : ''), pct(l.realise) || zero, n(l.gain), n(l.cumul)] : ['', '', '', S.bas.nonValide])] }));
+  const lignes = L2.map((l) => ({ an: l.an, compte: l.compte, c: [String(l.an), ...(c ? [n(l.revenu ?? 0), tx(l.an) === null ? zero : taux(l.an)] /* the rate of every year, even with no earnings (founder, 2026-12-18) */ : []), n(moi(l)), ...(c ? [n((l.verse + vs(l)) / 2), n(l.verse + vs(l) - l.recu), ...(x.supp ? [n(vs(l))] : [])] : []), l.compte ? n(l.actuelle) : '', ...(l.compte ? [pct(l.fonds) + (l.prov ? '*' : ''), pct(l.realise) || zero, n(l.gain), n(l.cumul)] : ['', '', '', S.bas.nonValide])] }));
   const notes = [
     t(`Montants en dollars.${net ? ' Un montant négatif est une rente reçue.' : ''}${c ? ' Le taux de cotisation est celui du régime de base, pour vous comme pour l’employeur, sur le revenu au-dessus de l’exemption (3\u00a0500\u00a0$ depuis 1996).' : ''}`,
       `Amounts in dollars.${net ? ' A negative amount is a pension received.' : ''}${c ? ' The contribution rate is that of the base plan, for you as for the employer, on earnings above the exemption ($3,500 since 1996).' : ''}`),
@@ -746,7 +749,7 @@ function csvDe(k, x, net) {
   const { tete } = rangs(k, x, net), L2 = compteAnnuel(k, x, net), c = k === 'rrq', fr = new Intl.NumberFormat(navigator.languages?.[0] || navigator.language).format(1.5).includes(','), sep = fr ? ';' : ',';
   const nb = (v, d = 2) => (v === null || v === undefined ? '' : (Math.round(v * 10 ** d) / 10 ** d || 0).toFixed(d).replace('.', fr ? ',' : '.'));
   const taux = (an) => { const l = DONNEES.rates.find((z) => z.year === an); return l ? l.baseEmployee + (x.supp ? l.suppEmployee ?? 0 : 0) : null; }, vs = (l) => l.verseS ?? 0, moi = (l) => (c ? (l.verse + vs(l)) / 2 : l.verse) - l.recu;
-  const lignes = L2.map((l) => [l.an, ...(c ? [nb(l.revenu ?? 0), nb(l.revenu ? taux(l.an) : 0, 2)] : []), nb(moi(l)), ...(c ? [nb((l.verse + vs(l)) / 2), nb(l.verse + vs(l) - l.recu), ...(x.supp ? [nb(vs(l))] : [])] : []), l.compte ? nb(l.actuelle) : '', ...(l.compte ? [nb(l.fonds, 2), nb(l.realise, 2), nb(l.gain), nb(l.cumul)] : ['', '', '', ''])]);
+  const lignes = L2.map((l) => [l.an, ...(c ? [nb(l.revenu ?? 0), nb(taux(l.an) ?? 0, 2)] : []), nb(moi(l)), ...(c ? [nb((l.verse + vs(l)) / 2), nb(l.verse + vs(l) - l.recu), ...(x.supp ? [nb(vs(l))] : [])] : []), l.compte ? nb(l.actuelle) : '', ...(l.compte ? [nb(l.fonds, 2), nb(l.realise, 2), nb(l.gain), nb(l.cumul)] : ['', '', '', ''])]);
   const champ = (v) => { const s = String(v); return s.includes(sep) || /["\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return [tete, ...lignes].map((r) => r.map(champ).join(sep)).join('\r\n');
 }
@@ -902,6 +905,31 @@ function pagePlus() {
     $('#trouves').textContent = !mots.length ? '' : n ? t(n === 1 ? '1 sujet trouvé.' : `${n} sujets trouvés.`, n === 1 ? '1 topic found.' : `${n} topics found.`) : t(`Aucun sujet ne contient « ${e.target.value.trim()} ».`, `No topic contains “${e.target.value.trim()}”.`);
   };
 }
+// ---------- the public database, a page of the site (founder, 2026-12-18) ----------
+// Read when the page opens (envoi.js, the only file that uses the network); on this computer's preview, invented lines, said so.
+const DEPOT_BASE = 'https://github.com/Charles0xhorizonxyz/mon-bas-de-laine-donnees';
+const NOMS_TRAVAIL = () => ({ bureau: t('Bureau et administration', 'Office and administration'), sante: t('Santé et services sociaux', 'Health and social services'), education: t('Éducation et garde d’enfants', 'Education and childcare'), construction: t('Construction', 'Construction'), usine: t('Usine, transport et entrepôt', 'Factory, transport and warehouse'), commerce: t('Commerce, restauration et services', 'Retail, food and services'), autonome: t('Travail autonome', 'Self-employed'), autre: t('Autre travail', 'Other work') });
+const NOMS_SOURCE = () => ({ pdf: t('Lus dans un PDF', 'Read from a PDF'), corrige: t('Lus, puis corrigés', 'Read, then corrected'), main: t('Entrés à la main', 'Entered by hand'), ancien: t('Première version du site', 'First version of the site') });
+function pageBase() {
+  corps.innerHTML = `<p>${t('Les résultats que des personnes ont ajoutés, sans leur nom. Tout le monde peut les lire et télécharger le fichier.', 'The results people have added, without their name. Anyone can read them and download the file.')}</p>${!baseInventee(location.hostname) ? '' : `<p id="essai"><b>${t('Essai : des lignes inventées.', 'Trial: invented lines.')}</b> ${t('Sur le site, cette page lit la vraie base de données.', 'On the site, this page reads the real database.')}</p>`}<p id="base-etat" role="status">${t('Lecture de la base de données…', 'Reading the database…')}</p><div id="base"></div>`;
+  lireBase(location.hostname).then((csv) => { if (location.hash === '#base') montrerBase(csv); })
+    .catch(() => { const e = $('#base-etat'); if (e) e.innerHTML = `${t('La base de données n’a pas pu être lue. Réessayez plus tard, ou ouvrez le fichier', 'The database could not be read. Try again later, or open the file')} ${externe(DEPOT_BASE, t('sur GitHub', 'on GitHub'))}.`; });
+}
+function montrerBase(csv) {
+  const r = resumer(lirePartages(csv)), g = r.tous, rente = (n, m) => (n >= SEUIL ? argent(m) : t('trop peu', 'too few'));
+  const groupes = (titre, l, nom) => (l.length ? `<h2>${titre}</h2>${tab(['', t('Personnes', 'People'), t('Cotisé', 'Contributed'), t('Valeur', 'Value'), t('Rente reçue, par mois', 'Pension received, per month')], l.map((x) => [nom(x), entier(x.n), argent(x.medCotise), argent(x.medValeur), rente(x.nRente, x.medRente)]), '', 'chiffres')}` : '');
+  $('#base-etat').remove();
+  $('#base').innerHTML = (g.n === 0 ? `<p id="base-vide">${t('Aucun résultat pour l’instant. Le vôtre peut être le premier : à l’étape « Base de données ».', 'No result yet. Yours can be the first: at the “Database” step.')}</p>`
+    : `<p>${g.n === 1 ? t('1 résultat ajouté.', '1 result added.') : t(`${entier(g.n)} résultats ajoutés.`, `${entier(g.n)} results added.`)} ${t(`Ensemble, ces personnes et leurs employeurs ont cotisé ${argent(g.cotise)} au RRQ. Avec les rendements publiés du fonds appliqués à chaque année, ces cotisations valent :`, `Together, these people and their employers contributed ${argent(g.cotise)} to the QPP. With the fund’s published returns applied to each year, these contributions are worth:`)}</p>
+      <p class="valeur" id="base-valeur">${argent(g.valeur)}</p>
+      <h2>${t('Pour une personne, au milieu du groupe', 'For one person, in the middle of the group')}</h2>${tab(null, [[t('Cotisé', 'Contributed'), argent(g.medCotise)], [t('Valeur aujourd’hui', 'Value today'), argent(g.medValeur)], ...(g.nRente >= SEUIL ? [[t(`Rente reçue par mois (${g.nRente} personnes)`, `Pension received per month (${g.nRente} people)`), argent(g.medRente)]] : []), ...(g.nPrevue >= SEUIL ? [[t(`Rente prévue à 65 ans, par mois (${g.nPrevue} personnes)`, `Expected pension at 65, per month (${g.nPrevue} people)`), argent(g.medPrevue)]] : [])])}
+      ${groupes(t('Selon le début des cotisations', 'By when contributions started'), r.decennies, (x) => t(`Années ${x.decennie}`, `The ${x.decennie}s`)) || `<p class="doux">${t('Pas encore assez de résultats pour un tableau par groupe.', 'Not enough results yet for a table by group.')}</p>`}
+      ${groupes(t('Selon le travail fait le plus longtemps', 'By the work done the longest'), r.travaux, (x) => NOMS_TRAVAIL()[x.travail])}
+      ${r.sources.length ? `<h2>${t('D’où viennent les chiffres', 'Where the figures come from')}</h2>${tab(null, r.sources.map((x) => [NOMS_SOURCE()[x.source], entier(x.n)]))}` : ''}`)
+    + `<p class="doux">${t(`Une estimation, pas un solde : le RRQ n’a pas de compte individuel. Les cotisations comprennent la part de l’employeur ; les valeurs sont avant les rentes reçues. Dans les tableaux, chaque montant est celui du milieu du groupe. Ces personnes ont choisi de participer : elles ne représentent pas tout le Québec. Les montants sont arrondis avant l’envoi ; aucun nom, aucune date de naissance. Un groupe de moins de ${SEUIL} personnes n’est pas montré seul.`, `An estimate, not a balance: the QPP has no individual account. Contributions include the employer’s share; values are before pensions received. In the tables, each amount is the one in the middle of the group. These people chose to take part: they do not represent all of Québec. Amounts are rounded before sending; no name, no date of birth. A group of fewer than ${SEUIL} people is not shown on its own.`)}</p>
+    ${actions(B('telecharger-base', t('Télécharger la base de données (CSV)', 'Download the database (CSV)')), externe(DEPOT_BASE, t('Le fichier et son historique sur GitHub', 'The file and its history on GitHub')))}`;
+  bouton('telecharger-base', () => donner(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nomFichierBase()));
+}
 const PAGES = {
   rente: { etape: 1, titre: () => ETAPES[0].titre(), page: () => { revoirR = recoit === 'oui'; history.replaceState(null, '', '#1'); pageReleve(); $('#rente2')?.scrollIntoView(); } }, // the pension is part 2 of step 1
   recues: { etape: 1, titre: () => ETAPES[0].titre(), page: () => { revoirR = recoit === 'oui'; history.replaceState(null, '', '#1'); pageReleve(); $('#rente2')?.scrollIntoView(); } },
@@ -912,6 +940,7 @@ const PAGES = {
   analyse: { retour: () => (PAGES.detail.libre() ? ['#detail', PAGES.detail.titre()] : versPlus()), titre: () => t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), page: texte(analyse) },
   plus: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.plus.titre, page: pagePlus }, // #plus/<subject> opens it at that subject
   apropos: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.apropos.titre, page: texte(apropos) },
+  base: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => t('La base de données', 'The database'), page: pageBase },
   partage: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => t('Quelqu’un vous a envoyé ce résultat', 'Someone sent you this result'), page: () => { corps.innerHTML = recu(location.hash.slice(1)); } },
 };
 const numero = (e, k) => (e.fait() ? `<span aria-hidden="true">✓</span><span class="cache">${k + 1}, ${t('fait', 'done')}</span>` : k + 1);

@@ -6,6 +6,11 @@ import { CLE } from './identite.js';
 export const RELAIS = 'https://mbl-relais.0xhorizon-tools.workers.dev';
 /** 'essai': on this computer's preview, everything but the sending (the relay answers only the site). 'ouvert': shares are sent. 'bientot': no relay, step 3 says so and shows no form. */
 export const etatEnvoi = (hote, relais = RELAIS) => (/^(127\.0\.0\.1|localhost)$/.test(hote) ? 'essai' : relais ? 'ouvert' : 'bientot');
+/** The public database, read (never written) when its page opens. On this computer's preview: invented lines from maquette/, never published. */
+export const ORIGINE_BASE = 'https://charles0xhorizonxyz.github.io', FICHIER_BASE = `${ORIGINE_BASE}/mon-bas-de-laine-donnees/partages.csv`;
+export const baseInventee = (hote) => etatEnvoi(hote) === 'essai';
+export const lireBase = (hote) => fetch(baseInventee(hote) ? '/maquette/partages-essai.csv' : FICHIER_BASE, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+  .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); });
 const poster = (relais, corps) => fetch(relais, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
 /**
  * Send one share with its two codes (made on the device, never the client number itself). choix: null, 'remplacer' or 'nouveau'.
