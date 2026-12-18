@@ -11,8 +11,8 @@ const officiel = (u) => `<p>${externe(u, S.official)}</p>`;
 /** "En savoir plus": every subject on one page, one after the other, with a search box at the top. Each subject is a section; its own titles go one level down. */
 export function plus() {
   const bas = (h) => h.replace(/<(\/?)h2([ >])/g, '<$1h3$2');
-  const sujets = [...Object.entries(S.plus.s).map(([k, n]) => [k, n, SUJETS[k]()]), ['analyse', t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), analyse()]];
-  return `<p>${S.plus.intro}</p><p><label for="cherche">${t('Chercher dans ces pages', 'Search these pages')}</label><input type="search" id="cherche" autocomplete="off" placeholder="${t('Par exemple : décès, rendement, REER', 'For example: death, return, RRSP')}"></p><p id="trouves" class="doux" role="status"></p>
+  const sujets = Object.entries(S.plus.s).map(([k, n]) => [k, n, SUJETS[k]()]); // the comparison with an RRSP (analyse) is out for now (2026-12-18)
+  return `<p>${S.plus.intro}</p><p><label for="cherche">${t('Chercher dans ces pages', 'Search these pages')}</label><input type="search" id="cherche" autocomplete="off" placeholder="${t('Par exemple : décès, rendement, loi', 'For example: death, return, law')}"></p><p id="trouves" class="doux" role="status"></p>
     ${sujets.map(([k, n, h]) => `<section class="sujet" id="sujet-${k}"><h2>${n}</h2>${bas(h)}</section>`).join('')}`;
 }
 export const SUJETS = {

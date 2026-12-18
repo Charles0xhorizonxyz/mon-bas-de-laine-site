@@ -20,7 +20,7 @@ import { lirePartages } from './anonyme.js';
 import { lireBase, baseInventee } from './envoi.js';
 import { extraire, chiffrer, dechiffrer, estChiffre } from './sauvegarde.js';
 import { provisoire, langue, choisirLangue, S, t, FIN, DERNIERE, RET, REGIMES, nomRegime, $, $$, esc, argent, entier, pct, entre, periode, moisAnnee, jour, mois, ICI, aujourdhui, externe, actions, A, B, L, tab, tel, bouton } from './outils.js';
-import { plus, SUJETS, imprimer, apropos, recu, analyse } from './pages.js';
+import { plus, SUJETS, imprimer, apropos, recu } from './pages.js';
 
 // one person at a time
 // one file per plan: for the RRQ `earnings` is the year's work earnings; for the RREGOP and the RRPE, the year's contributions
@@ -627,7 +627,19 @@ const depasse = () => t('Les rentes reçues dépassent déjà la valeur des coti
 const pasTotal = () => t('Ces montants ne s’additionnent pas : les régimes et les périodes diffèrent.', 'These amounts do not add up: the plans and the periods differ.');
 const formule = () => t('Les régimes du secteur public promettent une rente calculée selon une formule. Ce chiffre ne dit pas ce que vous recevrez.', 'Public sector plans promise a pension calculated by formula. This figure does not say what you will receive.');
 const PUCE = (c) => `<i class="puce" style="background:${c}"></i>`;
+/** The reports saved in this browser, as one line at the top of "Mon rapport". */
+function sauvesEnHaut() {
+  const R = rapports();
+  if (!R.length) return;
+  const nom = (x, i) => (x.nom === ouvert ? `<b aria-current="true">${esc(x.nom)}</b> <span class="doux">(${t('ouvert', 'open')})</span>` : `<button class="lien" data-ouvrir="${i}">${esc(x.nom)}</button>`);
+  corps.insertAdjacentHTML('afterbegin', `<p id="sauves">${R.length === 1 ? t('Rapport sauvegardé dans ce navigateur :', 'Report saved in this browser:') : t('Rapports sauvegardés dans ce navigateur :', 'Reports saved in this browser:')} ${R.map(nom).join(' · ')}</p>`);
+  $$('[data-ouvrir]').forEach((b) => { b.onclick = () => { const x = R[+b.dataset.ouvrir]; quitter(() => { mettre(x.donnees); ouvert = x.nom; aller(confirmes().length ? '#2' : '#1'); }); }; });
+}
 function pageResultat() {
+  pageResultat0();
+  sauvesEnHaut();
+}
+function pageResultat0() {
   if (!confirmes().length) {
     const e = entres().length;
     corps.innerHTML = `<p>${e ? t('Vos cotisations sont chargées. Vérifiez-les dans « Mes relevés » : le rapport vient ensuite.', 'Your contributions are loaded. Check them in “My statements”: the report comes next.') : t('Rien à calculer encore. Chargez votre relevé de participation dans « Mes relevés », ou entrez à la main les montants de votre relevé sur papier.', 'Nothing to calculate yet. Load your Statement of Participation in “My statements”, or enter by hand the amounts from your paper statement.')}</p>${actions(A('#1', e ? t('Les vérifier', 'Check them') : t('Charger mes relevés', 'Load my statements')), e ? '' : B('main', t('Entrer les montants à la main', 'Enter the amounts by hand'), true), e ? '' : A('#aide', t('Obtenir mon relevé', 'Get my statement'), 'lien'))}`;
@@ -796,7 +808,6 @@ function pageDetail() {
   corps.innerHTML = `<h2>${t('Une estimation, pas un solde', 'An estimate, not a balance')}</h2>${rrq ? `<p>${S.bas.pourquoiTxt}</p>` : ''}${autres.length ? `<p>${formule()}</p>` : ''}
     ${rrq ? `<h2>${t('Votre part et celle de l’employeur', 'Your share and the employer’s')}</h2><p>${t('Votre employeur doit payer autant que vous', 'Your employer must pay as much as you')} (${externe('https://www.legisquebec.gouv.qc.ca/fr/document/lc/R-9#se:52', t('art. 52 de la loi', 's. 52 of the law'))}). ${t('À votre compte, vous avez payé les deux parts.', 'If you were self-employed, you paid both shares.')}</p>${tab(['', t('Cotisé', 'Contributed'), t('Vaut', 'Worth')], [[t('Votre part', 'Your share'), argent(r.base.counted / 2), argent(r.base.value / 2)], [t('Les deux parts', 'Both shares'), argent(r.base.counted), argent(r.base.value)]], 'ma-part')}${rente ? `<p class="doux">${t('Avant les rentes reçues.', 'Before the pensions received.')}</p>` : ''}
       ${r.supp.counted > 0 ? `<h2>${t('Le régime supplémentaire', 'The additional plan')}</h2><p>${t(`Depuis 2019, dans son propre fonds : ${argent(r.supp.counted)} cotisés, qui valent ${argent(r.supp.value)}. Il est compris dans les totaux du rapport.`, `Since 2019, in its own fund: ${argent(r.supp.counted)} contributed, worth ${argent(r.supp.value)}. It is included in the report's totals.`)}</p>` : ''}
-      <h2>${t('Et dans un REER ?', 'And in an RRSP?')}</h2><p>${A('#analyse', t('Lire l’analyse : le RRQ comparé à un REER', 'Read the analysis: the QPP compared with an RRSP'), 'lien')}</p>
       ${rente ? `${l.length ? `<h2>${t('Les rentes reçues', 'The pensions received')}</h2>${tab([t('Année', 'Year'), t('Reçu', 'Received'), 'Source'], l.map((y) => [y.year, argent(y.amount), y.lu ? t('Relevé d’impôt', 'tax slip') : t('Estimation', 'Estimate')]), 'recues')}${lienRecues()}` : ''}<h2>${t('Les limites de ce calcul', 'The limits of this calculation')}</h2><p>${origineRecues()} ${S.recu.limites}</p>` : ''}` : ''}
     ${confirmes().map((k) => { const x = k === 'rrq' ? { annees, end: r.base.end } : calculAutre(k); return x.annees.length ? officiels(k, x.annees[0], x.end) : ''; }).join('')}`;
 }
@@ -938,7 +949,6 @@ const PAGES = {
   'aide-rente': { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Obtenir mes relevés d’impôt', 'Get my tax slips'), page: pageAideRente },
   rapports: { retour: () => ['#1', ETAPES[0].titre()], titre: () => t('Mes rapports', 'My reports'), page: pageRapports },
   detail: { retour: () => ['#2', ETAPES[1].titre()], titre: () => t('Le détail du calcul', 'The calculation in detail'), page: pageDetail, libre: () => confirmes().length > 0 && pretRente() },
-  analyse: { retour: () => (PAGES.detail.libre() ? ['#detail', PAGES.detail.titre()] : versPlus()), titre: () => t('Le RRQ comparé à un REER', 'The QPP compared with an RRSP'), page: texte(analyse) },
   plus: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.plus.titre, page: pagePlus }, // #plus/<subject> opens it at that subject
   apropos: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => S.apropos.titre, page: texte(apropos) },
   base: { retour: () => ['#1', t('Les étapes', 'The steps')], titre: () => t('La base de données', 'The database'), page: pageBase },

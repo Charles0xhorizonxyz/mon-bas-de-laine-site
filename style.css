@@ -107,3 +107,4 @@ body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;p
 .appel-base{margin:1rem 0 0;text-align:center}.appel-base .btn{display:block;width:100%;box-sizing:border-box}
 .lire-graphe{margin:0 0 .4rem}.legende-graphe{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem;margin:0 0 .6rem;font-size:.9rem}.legende-graphe span{display:inline-flex;align-items:center}
 a.bloc{display:inline-block}
+#sauves{margin:0 0 1rem}#sauves .lien{font-size:inherit}
