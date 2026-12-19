@@ -120,7 +120,7 @@ function nombre(texte) {
 
 // ---------- the frame: header, footer, dialog ----------
 document.body.insertAdjacentHTML('afterbegin', `<a class="passer" href="#contenu" id="passer"></a>
-<header><div class="haut"><a class="marque" href="#1"><span class="logo">${LOGO}</span><span class="nom">${S.app}<small class="devise"></small></span></a><nav class="droite"><a class="menu-lien" href="#plus"></a><a class="menu-lien" href="#apropos"></a><button class="langue" id="langue"></button></nav></div></header>
+<header><div class="haut"><a class="marque" href="#1"><span class="logo">${LOGO}</span><span class="nom">${S.app}<small class="devise"></small></span></a><a class="h-ajout" id="h-ajout" href="#3" hidden><b aria-hidden="true">+</b><span></span></a><nav class="droite"><a class="menu-lien" href="#plus"></a><a class="menu-lien" href="#apropos"></a><button class="langue" id="langue"></button></nav></div></header>
 <main id="contenu" tabindex="-1"></main>
 <footer></footer>
 <dialog id="dialogue"></dialog><div id="bulle" role="status"></div>`);
@@ -653,7 +653,7 @@ function pageResultat0() {
   const liste = resumes();
   AIDES.clear();
   corps.innerHTML = `${nomDuRapport(' id="nom-rapport"')}${liste.map((q) => `<section data-regime="${q.k}"><h2>${nomRegime(q.k)}${aide(nomRegime(q.k), q.notes)}</h2><p>${q.phrase}</p>${q.vide ? '' : `<p class="valeur"${q.k === 'rrq' ? ' id="valeur"' : ''}>${q.valeur}</p>${q.depasse ? `<p>${depasse()}</p>` : ''}${q.montee ? `<p id="montee">${q.montee}</p>` : ''}${tab(null, q.lignes.map((l) => ({ ...l, c: [(l.puce ? PUCE(l.puce) : '') + l.c[0], l.c[1]] })), `compte-${q.k}`)}`}${q.vide ? '' : annees2(q.k, q.x, q.x.net)}</section>`).join('')}${liste.length > 1 ? `<p class="doux" id="pas-total">${pasTotal()}</p>` : ''}
-    ${actions(B('garder', t('Sauvegarder ce rapport', 'Save this report')), A('#3', t('Ajouter mon rapport à la base de données', 'Add my report to the database'), 'sec'), A('#detail', t('Voir le détail du calcul', 'See the calculation in detail'), 'lien'))}`;
+    ${actions(B('garder', t('Sauvegarder ce rapport', 'Save this report')), A('#3', t('Ajouter votre rapport à la base de données', 'Add your report to the database'), 'sec'), A('#detail', t('Voir le détail du calcul', 'See the calculation in detail'), 'lien'))}`;
   bouton('garder', enregistrer);
   $$('[data-csv]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); const q = liste.find((y) => y.k === a.dataset.csv); donner(new Blob(['\ufeff' + csvDe(q.k, q.x, q.x.net)], { type: 'text/csv;charset=utf-8' }), `mon-bas-de-laine-${q.k}-${aujourdhui()}.csv`); }; });
   brancherAnnees(liste.filter((q) => !q.vide).map((q) => [q.k, q.x]));
@@ -820,7 +820,7 @@ function sourcesDe(k, de, a) {
 /** The official yearly returns of a plan's fund, each with the document it comes from. */
 function officiels(k, de, a) {
   const l = RET[k === 'rrq' ? 'base' : k].filter((x) => x.year >= de && x.year <= a);
-  return `<h2>${t(`Les rendements officiels du fonds, ${nomRegime(k)}`, `The fund’s official returns, ${nomRegime(k)}`)}</h2><p>${t('La moyenne est le taux qui, répété chaque année, donne la même croissance.', 'The average is the rate that, repeated every year, gives the same growth.')}</p><ul class="docs">${sourcesDe(k, de, a).map((g) => `<li>${entre(g.de, g.a)}${t(' :', ':')} ${externe(g.url, esc(g.nom))}</li>`).join('')}</ul>${tab([t('Année', 'Year'), t('Rendement du fonds', 'Return of the fund')], [...l].reverse().map((x) => [x.year, pct(x.pct)]))}`;
+  return `<h2>${t(`Les rendements officiels du fonds, ${nomRegime(k)}`, `The fund’s official returns, ${nomRegime(k)}`)}</h2><p>${t('La moyenne est le taux qui, répété chaque année, donne la même croissance.', 'The average is the rate that, repeated every year, gives the same growth.')}</p><ul class="docs">${sourcesDe(k, de, a).map((g) => `<li>${entre(g.de, g.a)}${t(' :', ':')} ${externe(g.url, esc(g.nom))}</li>`).join('')}</ul>${tab([t('Année', 'Year'), t('Rendement du fonds', 'Return of the fund')], l.map((x) => [x.year, pct(x.pct)]) /* oldest year first, as every table */)}`;
 }
 /** At the end of each year: all that was paid in so far, and what it was worth. A year's payments earn half of that year's return, as everywhere else. */
 /** The same with the additional plan, in its own fund, added year by year. */
@@ -970,8 +970,9 @@ function rendre() {
   if (p?.etape) i = p.etape;
   const e = p ?? ETAPES[i - 1], titre = e.titre(), retour = p?.retour?.();
   const pas = `<ol class="pas" id="parcours">${ETAPES.map((x, k) => { const ici = k + 1 === i, dedans = `<span class="num">${numero(x, k)}</span>${x.nom()}`; return `<li class="${ici ? 'ici' : ''}${x.fait() ? ' fait' : ''}">${x.libre() ? `<a href="#${k + 1}"${ici ? ' aria-current="step"' : ''}>${dedans}</a>` : `<span>${dedans}</span>`}</li>`; }).join('')}</ol>`;
-  const appel = confirmes().length && pretRente() && !partage && !(e === ETAPES[2]) ? `<p class="appel-base"><a class="btn" href="#3">${t('Ajouter mon rapport à la base de données', 'Add my report to the database')}</a></p>` : '';
-  racine.innerHTML = `${appel}<p class="essai-site"><b>${t('Version d’essai.', 'Trial version.')}</b> ${t('La méthode et les chiffres sont en cours de révision : ils peuvent changer. Les chiffres provisoires sont marqués d’un astérisque (*).', 'The method and the figures are under review: they may change. Provisional figures are marked with an asterisk (*).')}</p>${!p && i === 1 ? `<section class="intro"><h2>${S.intro.titre}</h2><p>${S.intro.txt}</p></section>` : ''}${retour ? `<p class="pas"><a href="${retour[0]}">← ${retour[1]}</a></p>` : pas}<section class="feuille"><h1>${titre}</h1><div id="corps"></div></section>`;
+  // the badge in the header: a report is ready and not yet added; not on step 3 itself
+  const hA = $('#h-ajout'); hA.hidden = !(confirmes().length && pretRente() && !partage && e !== ETAPES[2]); $('span', hA).textContent = t('Ajouter votre rapport', 'Add your report'); hA.title = t('Ajouter votre rapport à la base de données', 'Add your report to the database');
+  racine.innerHTML = `<p class="essai-site"><b>${t('Version d’essai.', 'Trial version.')}</b> ${t('La méthode et les chiffres sont en cours de révision : ils peuvent changer. Les chiffres provisoires sont marqués d’un astérisque (*).', 'The method and the figures are under review: they may change. Provisional figures are marked with an asterisk (*).')}</p>${!p && i === 1 ? `<section class="intro"><h2>${S.intro.titre}</h2><p>${S.intro.txt}</p></section>` : ''}${retour ? `<p class="pas"><a href="${retour[0]}">← ${retour[1]}</a></p>` : pas}<section class="feuille"><h1>${titre}</h1><div id="corps"></div></section>`;
   corps = $('#corps');
   e.page();
   for (const k of ['plus', 'apropos']) $(`header [href="#${k}"]`).toggleAttribute('aria-current', nom.split('/')[0] === k);

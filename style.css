@@ -92,7 +92,7 @@ footer{color:var(--doux);font-size:.85rem;padding-bottom:1.5rem}footer p{margin:
 .menu{list-style:none;padding:0}.menu a{display:flex;align-items:center;min-height:44px}
 blockquote{margin:0 0 1.4rem;padding-left:1rem;border-left:3px solid var(--bleu)}blockquote a{font-size:.9rem}
 pre.lettre{font:1rem/1.6 Georgia,serif}
-@media print{header,footer,.pas,.actions,.appel-base,.intro{display:none!important}body{background:#fff}.feuille{padding:0}.defile{max-height:none;overflow:visible}
+@media print{header,footer,.pas,.actions,.intro{display:none!important}body{background:#fff}.feuille{padding:0}.defile{max-height:none;overflow:visible}
 body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;position:absolute;left:0;top:0;width:100%}}
 /* on a phone, each step takes the width of its word: none is cut in two */
 @media(max-width:560px){ol.pas{grid-template-columns:repeat(3,1fr)}ol.pas li>*{white-space:nowrap}}
@@ -104,7 +104,11 @@ body.impression *{visibility:hidden}body.impression .lettre{visibility:visible;p
 .sujet{scroll-margin-top:1rem}
 .essai-site{margin:1rem 0;padding:.6rem .9rem;border-left:4px solid var(--laine);background:var(--carte);font-size:.92rem}@media print{.essai-site{display:none}}
 .cadre{position:relative}.fleches{display:contents}.cadre .fleche{display:flex;align-items:center;justify-content:center;position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:2.6rem;height:2.6rem;background:var(--laine);color:#fff;font-size:1.5rem;box-shadow:0 2px 8px rgba(51,35,30,.35)}.cadre .fleche[data-fleche="-1"]{left:3.6rem}.cadre .fleche[data-fleche="1"]{right:.3rem}.fleche{width:2rem;height:2rem;padding:0;border:2px solid var(--laine);border-radius:50%;background:none;color:var(--laine);font:700 1.1rem/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
-.appel-base{margin:1rem 0 0;text-align:center}.appel-base .btn{display:block;width:100%;box-sizing:border-box}
+
 .lire-graphe{margin:0 0 .4rem}.legende-graphe{display:flex;flex-wrap:wrap;gap:.3rem 1.4rem;margin:0 0 .6rem;font-size:.9rem}.legende-graphe span{display:inline-flex;align-items:center}
 a.bloc{display:inline-block}
 #sauves{margin:0 0 1rem}#sauves .lien{font-size:inherit}
+.h-ajout{display:inline-flex;align-items:center;gap:.4rem;margin-left:auto;padding:.35rem .85rem;border-radius:999px;background:var(--laine);color:#fff;font-weight:700;font-size:.85rem;text-decoration:none;white-space:nowrap;min-height:36px;box-sizing:border-box}
+.h-ajout[hidden]{display:none}.h-ajout:not([hidden])+.droite{margin-left:.4rem}
+.h-ajout b{display:inline-flex;flex:none;width:1.15rem;height:1.15rem;border-radius:50%;background:#fff;color:var(--laine);align-items:center;justify-content:center;font-size:.95rem;line-height:1}
+@media(max-width:560px){.h-ajout{font-size:.75rem;white-space:normal;max-width:7.6rem;line-height:1.15;padding:.3rem .7rem .3rem .45rem}.h-ajout:not([hidden])+.droite{flex-basis:100%}}
