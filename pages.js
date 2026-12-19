@@ -22,12 +22,14 @@ export const SUJETS = {
   },
   proche() {
     const p = S.releves.proche;
-    return `<p>${p.intro}</p><ol>${p.vivant.map((x) => `<li>${tel(x)}</li>`).join('')}</ol><p class="doux">${p.vivantNote}</p>${officiel('https://www.retraitequebec.gouv.qc.ca/')}`;
+    return `<p>${p.intro}</p><ol>${p.vivant.map((x) => `<li>${tel(x)}</li>`).join('')}</ol><p class="doux">${p.vivantNote}</p><p id="vivant-rente">${p.vivantRente}</p>${officiel('https://www.retraitequebec.gouv.qc.ca/')}`;
   },
   deces() {
     const p = S.releves.proche, r = S.releves;
-    return `<p>${p.deces}</p><ol>${p.etapes.map((x) => `<li>${tel(x)}</li>`).join('')}</ol><p>${p.conjoint}</p><p>${p.survivant}</p><p class="doux">${p.source}</p>${officiel(p.lien)}
-      <h2>${r.lettreTitre}</h2><pre class="lettre">${esc(p.lettre)}</pre><p class="doux">${r.lettreNote}</p>${actions(B('imprimer', r.imprimerBtn))}`;
+    return `<p>${p.droitsIntro}</p><h3 id="droits">${p.droitsTitre}</h3><ul>${p.droits.map(([titre, texte]) => `<li><b>${titre}</b> ${texte}</li>`).join('')}</ul><p>${p.droitsNote}</p>${officiel('https://www.retraitequebec.gouv.qc.ca/')}<p class="doux">${externe(p.droitsLien, p.droitsSource)}</p>
+      <h3 id="cotisations-deces">${p.lettreTitre2}</h3><p>${p.lettrePourquoi}</p><p>${p.deces}</p><ol>${p.etapes.map((x) => `<li>${tel(x)}</li>`).join('')}</ol><p>${p.conjoint}</p><p class="doux">${p.source}</p>${officiel(p.lien)}
+      <h3>${r.lettreTitre}</h3><pre class="lettre">${esc(p.lettre)}</pre><p class="doux">${r.lettreNote}</p>${actions(B('imprimer', r.imprimerBtn))}
+      <h3 id="ensuite">${p.ensuiteTitre}</h3><ul>${p.ensuite.map(([titre, texte]) => `<li><b>${titre}</b> ${texte}</li>`).join('')}</ul><p class="doux">${externe(p.ensuiteLien, p.ensuiteSource)}</p>`;
   },
   documents() {
     return `<p>${S.plus.documentsTxt}</p><ul>${S.plus.documents.map(([n, u]) => `<li>${externe(u, n)}</li>`).join('')}</ul><p class="doux">${S.comprendre.dq} ${S.comprendre.ipc}</p>`;
