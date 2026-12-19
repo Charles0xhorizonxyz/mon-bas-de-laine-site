@@ -872,6 +872,14 @@ function brancherBulle() {
 }
 
 // ---------- 4. add it to the database ----------
+/** The QPP year table of the report, exact, for the share (DECISIONS 066): anonyme.js rounds it. The same lines and columns as on the screen. */
+function anneesDuRapport() {
+  const q = resumes().find((y) => y.k === 'rrq' && !y.vide);
+  if (!q) return [];
+  const tx = (an) => { const l = DONNEES.rates.find((z) => z.year === an); return l ? l.baseEmployee + (q.x.supp ? l.suppEmployee ?? 0 : 0) : 0; };
+  return compteAnnuel('rrq', q.x, q.x.net).map((l) => ({ an: l.an, revenu: l.revenu ?? 0, taux: tx(l.an), cotisation: (l.verse + (l.verseS ?? 0)) / 2, supp: l.verseS ?? 0, recu: l.recu,
+    ...(l.compte && { actuelle: l.actuelle, fonds: l.fonds, realise: l.realise, gain: l.gain, cumul: l.cumul }) }));
+}
 /** Step 3: why share, exactly what is shared, then the optional questions and the button. */
 function pagePartage() {
   const z = corps;
@@ -884,7 +892,7 @@ function pagePartage() {
     codes: code && (async () => ({ cle: code.cle, empreinte: await empreinteDe(c.lignes) })), source: code?.source, reprise, retiree,
     retire() { const propre = ouvert && !nonEnregistre(); partage = false; reprise = false; retiree = true; if (propre) ecrireRapports(rapports().map((x) => (x.nom === ouvert ? { ...x, donnees: instantane() } : x))); rendre(); },
     refaire() { partage = false; reprise = true; retiree = false; rendre(); },
-    resultat: c.confirme && annees.length ? { premiereAnnee: annees[0], cotise: r.base.counted + r.supp.counted, valeur: r.base.value + r.supp.value, net: !!rente, source: a.pdf ? (a.corrige ? 'corrige' : 'pdf') : a.ancien ? 'ancien' : 'main' } : null,
+    resultat: c.confirme && annees.length ? { premiereAnnee: annees[0], cotise: r.base.counted + r.supp.counted, valeur: r.base.value + r.supp.value, net: !!rente, source: a.pdf ? (a.corrige ? 'corrige' : 'pdf') : a.ancien ? 'ancien' : 'main', annees: anneesDuRapport() } : null,
     reponses, deja: partage, rapports: confirmes().length > 0,
     ajoute() {
       const propre = ouvert && !nonEnregistre();
@@ -939,6 +947,7 @@ function montrerBase(csv) {
       ${groupes(t('Selon le travail fait le plus longtemps', 'By the work done the longest'), r.travaux, (x) => NOMS_TRAVAIL()[x.travail])}
       ${r.sources.length ? `<h2>${t('D’où viennent les chiffres', 'Where the figures come from')}</h2>${tab(null, r.sources.map((x) => [NOMS_SOURCE()[x.source], entier(x.n)]))}` : ''}`)
     + `<p class="doux">${t(`Une estimation, pas un solde : le RRQ n’a pas de compte individuel. Les cotisations comprennent la part de l’employeur ; les valeurs sont avant les rentes reçues. Dans les tableaux, chaque montant est celui du milieu du groupe. Ces personnes ont choisi de participer : elles ne représentent pas tout le Québec. Les montants sont arrondis avant l’envoi ; aucun nom, aucune date de naissance. Un groupe de moins de ${SEUIL} personnes n’est pas montré seul.`, `An estimate, not a balance: the QPP has no individual account. Contributions include the employer’s share; values are before pensions received. In the tables, each amount is the one in the middle of the group. These people chose to take part: they do not represent all of Québec. Amounts are rounded before sending; no name, no date of birth. A group of fewer than ${SEUIL} people is not shown on its own.`)}</p>
+    <p id="base-fichier">${t('Le fichier donne aussi le détail : une ligne par personne et par année, avec toutes les colonnes du rapport, arrondies. Les lignes d’une même personne ont le même code.', 'The file also gives the detail: one line per person and year, with all the columns of the report, rounded. The lines of one person share the same code.')}</p>
     ${actions(B('telecharger-base', t('Télécharger la base de données (CSV)', 'Download the database (CSV)')), externe(DEPOT_BASE, t('Le fichier et son historique sur GitHub', 'The file and its history on GitHub')))}`;
   bouton('telecharger-base', () => donner(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nomFichierBase()));
 }
